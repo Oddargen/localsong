@@ -47,6 +47,36 @@ logger = logging.getLogger("localsong")
 LOOPBACK_HOSTS = LOCAL_HOSTS
 
 
+def _settle_interrupted_downloads(layout) -> None:
+    """A download thread cannot survive a restart, so settle leftover rows.
+
+    Without this the Models page keeps showing a download as running forever.
+    """
+    from .downloader import model_installed
+    from .models import DownloadTask
+    from .registry import get_spec
+
+    settled = 0
+    with db.session_scope() as session:
+        stuck = (
+            session.query(DownloadTask)
+            .filter(DownloadTask.status.in_(("queued", "running", "verifying")))
+            .all()
+        )
+        for task in stuck:
+            spec = get_spec(task.model_id)
+            if spec is not None and model_installed(layout, spec):
+                task.status = "completed"
+                task.bytes_done = task.bytes_total
+                task.error = ""
+            else:
+                task.status = "paused"
+                task.error = "Interrupted when LocalSong stopped. Resume to continue."
+            settled += 1
+    if settled:
+        logger.info("Settled %d interrupted download(s)", settled)
+
+
 def create_app(
     data_dir: Path | None = None,
     models_dir: Path | None = None,
@@ -74,6 +104,7 @@ def create_app(
         app.state.layout = layout
         app.state.manager = ModelManager(layout)
         app.state.downloads = DownloadManager(layout)
+        _settle_interrupted_downloads(layout)
         app.state.queue = GenerationQueue(
             app.state.manager, layout, workers=CONFIG.max_concurrent_jobs
         )

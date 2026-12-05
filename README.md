@@ -10,6 +10,24 @@ never leave the computer.
 
 ---
 
+## Screenshots
+
+Real screens from this Windows machine, CPU only, one model installed. Nothing mocked.
+
+| Home | Create |
+| --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Create](docs/screenshots/create.png) |
+
+| Models | Lyrics studio |
+| --- | --- |
+| ![Models](docs/screenshots/models.png) | ![Lyrics studio](docs/screenshots/lyrics-studio.png) |
+
+| Library |
+| --- |
+| ![Library](docs/screenshots/library.png) |
+
+---
+
 ## What it does
 
 - Generates **original songs and instrumentals** with open-weight models running
@@ -286,8 +304,9 @@ Logs: `data/logs/job-<id>.log` per generation, plus the console output.
 - No telemetry, analytics, accounts or cloud storage.
 - Generated audio and lyrics stay in `data/`.
 
-## Licences
+## Licence
 
-LocalSong's own code is MIT. Model weights keep their upstream licences: ACE-Step
-(MIT), HeartMuLa (Apache-2.0), YuE2 and MusicGen (CC BY-NC 4.0). Read the model
-card before commercial use — the app links to it on every model page.
+LocalSong's own code is MIT — see [LICENSE](LICENSE). Model weights keep their
+upstream licences: ACE-Step (MIT), HeartMuLa (Apache-2.0), YuE2 and MusicGen
+(CC BY-NC 4.0). Read the model card before commercial use — the app links to it
+on every model page.
