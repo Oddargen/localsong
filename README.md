@@ -1,0 +1,293 @@
+# LocalSong
+
+A private, fully offline AI music-generation studio for Windows — a local
+alternative to cloud song generators. Your prompts, lyrics, audio and models
+never leave the computer.
+
+![status](https://img.shields.io/badge/inference-100%25%20local-7c4dff)
+![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-22d3ee)
+![licence](https://img.shields.io/badge/licence-MIT-8b5cf6)
+
+---
+
+## What it does
+
+- Generates **original songs and instrumentals** with open-weight models running
+  through PyTorch on your own CPU/GPU.
+- **Lyrics-conditioned songs with AI vocals** where the checkpoint supports it
+  (ACE-Step 1.5, HeartMuLa, YuE2).
+- **Instrumental generation** and melody conditioning (MusicGen).
+- **Custom lyrics**, section tags, genre/mood/instrument direction, BPM, key,
+  language, vocal style, duration, seed.
+- **Continue, variation and cover** workflows on models that implement them.
+- A real **model manager**: sizes, licences, hardware fit, resumable downloads,
+  checksum verification, import from a folder, load/unload, delete.
+- A **library, playlists, favourites, persistent player** with waveforms,
+  seeking, playback speed and downloads.
+- A **Lyrics Studio** that works with no LLM at all, plus optional local GGUF
+  lyric generation.
+- **Local audio tools**: trim, normalise, convert, concatenate.
+
+Nothing is simulated. There is no cloud API, no account, no telemetry, and no
+prerecorded audio pretending to be a model.
+
+---
+
+## Requirements
+
+| Item | Minimum | Notes |
+| --- | --- | --- |
+| OS | Windows 10 / 11 | Linux and macOS run the same Python/Node code |
+| Python | 3.10+ (3.12 recommended) | `python.org` build, "Add to PATH" |
+| Node.js | 20+ | only for building the interface |
+| RAM | 8 GB (16 GB for 2B models) | 32 GB for XL/YuE2 |
+| GPU | optional | NVIDIA CUDA, ROCm, Intel XPU or Apple MPS via PyTorch |
+| Disk | 8 GB free + model weights | ACE-Step 2B ≈ 14 GB, ACE-Step XL ≈ 28 GB, YuE2 ≈ 7 GB, MusicGen ≈ 5 GB |
+| FFmpeg | recommended | MP3/FLAC export, trimming, normalisation |
+
+CPU-only inference works but is slow. LocalSong never pretends otherwise: every
+model card shows real RAM/VRAM needs and refuses to load when the machine cannot
+run it.
+
+---
+
+## Install
+
+```bat
+install.bat
+```
+
+The installer checks Python, disk space and FFmpeg; creates `.venv`; installs
+backend dependencies; installs and builds the interface; writes `.env` with a
+local secret; creates the database and folders; and prints a verification
+report. It **never downloads model weights**.
+
+Then install an AI runtime (one time, needs internet):
+
+```bat
+.venv\Scripts\python.exe tools\install_backend.py --check
+.venv\Scripts\python.exe tools\install_backend.py --backend musicgen   :: PyTorch + Transformers
+.venv\Scripts\python.exe tools\install_backend.py --backend acestep    :: ACE-Step 1.5
+.venv\Scripts\python.exe tools\install_backend.py --backend heartmula  :: HeartMuLa
+.venv\Scripts\python.exe tools\install_backend.py --backend yue       :: YuE2
+.venv\Scripts\python.exe tools\install_backend.py --backend llm       :: lyrics LLM bindings
+```
+
+Start it:
+
+```bat
+start.bat
+```
+
+Open <http://127.0.0.1:8420>, go to **Models**, review size/licence/hardware,
+then download a checkpoint. Weights go to `models/` (configurable).
+
+Stop it with `stop.bat` (kills exactly the PID recorded by `start.bat`) or
+Ctrl+C.
+
+`update.bat` refreshes dependencies and rebuilds the interface without touching
+your songs, lyrics, playlists or models.
+
+---
+
+## Models
+
+All checkpoints are open-weight and run locally. Licences are shown in the app
+before a download starts.
+
+| Family | Checkpoints | Purpose | Licence |
+| --- | --- | --- | --- |
+| **ACE-Step 1.5** (primary) | 2B SFT, 2B Turbo, 2B Base, XL SFT, XL Turbo — `ACE-Music/*` | Text-to-music, lyrics, vocals, instrumental, cover, repaint, continuation (Base), stems (Base) | MIT |
+| **HeartMuLa** | OSS 3B, RL OSS 3B | Lyrics-to-song, multilingual vocals, genre + structure control | Apache-2.0 |
+| **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
+| **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
+
+### Honest capability notes
+
+- **MusicGen does not sing.** It is offered for instrumental work only; lyric
+  requests are rejected by the API rather than silently ignored.
+- **YUE2 / YuE weights are non-commercial.** Personal and creator use — including
+  monetising your own songs — is allowed under the model licence; companies need
+  a separate licence from the authors. The app says so in the model card, in the
+  download dialog and in the track metadata.
+- **XL ACE-Step checkpoints need ≥ 12 GB VRAM** and are not advertised as
+  CPU-capable.
+- **HeartMuLa's official pipeline expects CUDA.**
+- The 5 Hz language models (0.6B / 1.7B / 4B) ship with the ACE-Step core bundle;
+  LocalSong picks one that fits the selected quality profile.
+
+Model selection for quality: **XL SFT → XL Turbo → 2B SFT → 2B Turbo** (ACE-Step),
+then HeartMuLa RL, then YuE2, then MusicGen. The app recommends the highest-ranked
+checkpoint your hardware can actually load.
+
+---
+
+## Quality profiles
+
+| Profile | Checkpoint/sampling | Memory behaviour |
+| --- | --- | --- |
+| **High quality** | Highest compatible checkpoint, full step count, largest LM that fits, lossless output | No extra quantisation |
+| **Balanced** | Good checkpoint + default guidance, smaller LM | Default |
+| **Low memory** | Fewer steps (e.g. 8 for ACE-Step Turbo), smallest LM, INT8/offload where the backend supports it | CPU offload, reduced batch |
+
+If the hardware cannot run the chosen profile, LocalSong explains why and does
+not swap in a weaker model on your behalf.
+
+---
+
+## Offline guarantees
+
+After installation and model downloads, everything works with the network off.
+
+- `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `DIFFUSERS_OFFLINE` and telemetry
+  flags are set before any model library is imported.
+- Every Transformers load uses `local_files_only=True`; engines never resolve a
+  repository over the network.
+- Model files are resolved from explicit local paths (or, for YuE2, the HF cache
+  populated by the download manager).
+- The **only** component that opens a socket is the download manager, and only
+  when you explicitly start a download.
+- The interface bundles all assets: system fonts, no CDN, no analytics.
+- `/api/system/status` reports the offline flag, shown in the sidebar.
+
+---
+
+## Architecture
+
+```
+LocalSong/
+├─ install.bat / start.bat / stop.bat / update.bat
+├─ requirements.txt .env.example pytest.ini README.md CHECKLIST.md
+├─ backend/
+│  ├─ run.py                 uvicorn entry point (writes data/localsong.pid)
+│  ├─ manage.py              init / verify / doctor / models CLI
+│  └─ localsong/
+│     ├─ config.py           env bootstrap, offline enforcement
+│     ├─ db.py models.py     SQLAlchemy 2.0 + SQLite (WAL)
+│     ├─ schemas.py          Pydantic contracts
+│     ├─ hardware.py         CPU/RAM/disk/GPU/backends detection
+│     ├─ registry.py         checkpoint catalogue (sizes, licences, caps)
+│     ├─ downloader.py       resumable HF downloads + SHA-256 manifests
+│     ├─ manager.py          install/import/load/unload/delete, compatibility
+│     ├─ audio.py            ffmpeg + libsndfile, waveforms, artwork
+│     ├─ lyrics_llm.py       optional llama.cpp lyric generation
+│     ├─ engines/            base contract + ace-step / heartmula / yue2 / musicgen
+│     ├─ generation/         request builder, queue, worker, persistence
+│     ├─ routers/            system, models, generate, tracks, playlists,
+│     │                      lyrics, edits, settings, events (WebSocket)
+│     └─ main.py             app factory, security middleware, static serving
+├─ frontend/                 React 18 + TS + Vite + Tailwind
+│  └─ src/{pages,components,lib}
+├─ data/                     database, music, artwork, lyrics, cache, logs
+└─ models/                   downloaded checkpoints
+```
+
+Adding a model family = write an adapter in `engines/`, add specs to
+`registry.py`, register it in `engines/__init__.py`. Nothing else changes.
+
+### Generation pipeline
+
+1. `POST /api/generate` validates the request, the model, the capabilities and
+   the hardware, then enqueues a job (HTTP 400 with a reason on failure).
+2. A worker thread moves the job through `checking_hardware → loading_model →
+   processing → generating → decoding_audio → saving`.
+3. Progress arrives over `/ws` (and through polling) only when the backend
+   reports it; otherwise the stage is sent as indeterminate.
+4. Audio is stored under `data/music`, artwork and waveform cached, metadata
+   written to SQLite, and the track is published to the library.
+5. Cancellation is cooperative; a backend that cannot be interrupted discards its
+   output instead of saving a song you cancelled.
+
+---
+
+## Configuration (`.env`)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `LOCALSONG_HOST` / `LOCALSONG_PORT` | `127.0.0.1` / `8420` | Bind address (loopback only) |
+| `LOCALSONG_DATA_DIR` | `./data` | Database, audio, artwork, logs |
+| `LOCALSONG_MODELS_DIR` | `./models` | Checkpoint folder (also editable in Settings) |
+| `LOCALSONG_OUTPUT_FORMAT` | `wav` | `wav`, `flac`, `mp3` |
+| `LOCALSONG_DEVICE` | `auto` | `cpu`, `cuda`, `rocm`, `mps`, `xpu` |
+| `LOCALSONG_CPU_THREADS` | `0` (auto) | Thread cap for inference |
+| `LOCALSONG_MAX_CONCURRENT_JOBS` | `1` | Parallel jobs |
+| `LOCALSONG_QUALITY_PROFILE` | `balanced` | Default profile |
+| `LOCALSONG_OFFLINE` | `1` | Enforce offline libraries |
+| `LOCALSONG_ALLOW_DOWNLOADS` | `1` | Permit the download manager |
+| `LOCALSONG_LLM_MODEL` | empty | GGUF file for lyric generation |
+
+---
+
+## API
+
+Interactive docs: <http://127.0.0.1:8420/api/docs>.
+
+| Area | Endpoints |
+| --- | --- |
+| System | `GET /api/health`, `/api/system/status|hardware|storage|memory|version`, `GET /api/system/folders` |
+| Models | `GET /api/models`, `POST /api/models/download`, `POST /api/models/downloads/{id}/pause|resume|cancel`, `POST /api/models/{id}/load`, `POST /api/models/unload`, `DELETE /api/models/{id}`, `GET /api/models/{id}/verify`, `POST /api/models/import` |
+| Generation | `POST /api/generate`, `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/cancel`, `GET /api/jobs/{id}/log`, `POST /api/uploads` |
+| Library | `GET /api/tracks`, `PATCH /api/tracks/{id}`, `DELETE`, `GET /api/tracks/{id}/audio|artwork|waveform|download` |
+| Playlists | `GET/POST /api/playlists`, `GET/PATCH/DELETE /api/playlists/{id}`, `POST/DELETE /api/playlists/{id}/tracks`, `PUT /api/playlists/{id}/order` |
+| Lyrics | `GET/POST /api/lyrics`, `PATCH/DELETE /api/lyrics/{id}`, `POST /api/lyrics/generate`, `GET /api/lyrics/llm/status` |
+| Tools | `POST /api/tools/trim|normalize|convert|concat` |
+| Realtime | `WS /ws` (job and library events) |
+
+Mutations require the `X-LocalSong-Client: desktop` header and a loopback Origin;
+the server binds to 127.0.0.1 and rejects foreign `Host` headers.
+
+---
+
+## Testing
+
+```bat
+.venv\Scripts\python.exe -m pytest -q
+```
+
+56 tests cover startup, hardware detection, registry integrity, model
+compatibility gating, the full generation pipeline (queue → worker → engine →
+audio → library), cancellation, failure handling, capability rejection, library
+and playlist management, lyrics, audio utilities, range streaming, security and
+offline configuration. The neural network is replaced by a deterministic mock in
+those tests; **real inference is verified separately** with:
+
+```bat
+.venv\Scripts\python.exe tools\verify_generation.py --model musicgen-small --seconds 4 --yes
+```
+
+That script downloads the real weights through the normal manager, runs the real
+engine, and prints the resulting file, duration and stream check.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| "The interface is not built yet" | `npm --prefix frontend run build` |
+| Model card says *Runtime not installed* | `python tools\install_backend.py --backend <family>` |
+| "Needs a GPU with N GB VRAM" | Real limit. Use a CPU-capable checkpoint (ACE-Step 2B Turbo, MusicGen Small/Medium) or a smaller model |
+| GPU out of memory | Low memory profile, shorter duration, smaller checkpoint, close other GPU apps |
+| MP3/FLAC export or trimming unavailable | Install FFmpeg and restart |
+| Port 8420 busy | `set LOCALSONG_PORT=8430` in `.env`, then `start.bat` |
+| Downloads disabled | `LOCALSONG_ALLOW_DOWNLOADS=1` in `.env` |
+| Slow generation | Expected on CPU. Check Settings → Hardware; a CUDA GPU is 10–50× faster |
+| Download twice the advertised size | Hugging Face repositories often ship both `model.safetensors` and `pytorch_model.bin`. Both are fetched so the checkpoint is complete; the size shown in the app comes from the repository itself |
+
+Logs: `data/logs/job-<id>.log` per generation, plus the console output.
+
+---
+
+## Privacy and security
+
+- Loopback-only binding; foreign `Host` headers and cross-origin mutations are
+  rejected; uploads are extension- and decode-validated; file access is by opaque
+  id, never by user-supplied path.
+- No telemetry, analytics, accounts or cloud storage.
+- Generated audio and lyrics stay in `data/`.
+
+## Licences
+
+LocalSong's own code is MIT. Model weights keep their upstream licences: ACE-Step
+(MIT), HeartMuLa (Apache-2.0), YuE2 and MusicGen (CC BY-NC 4.0). Read the model
+card before commercial use — the app links to it on every model page.

@@ -1,0 +1,33 @@
+# --- Local Song: never commit anything generated or downloaded ---------------
+# Model weights (multi-GB, downloaded on demand)
+models/
+# Library, database, artwork, cache, per-job logs
+data/
+# Local configuration and secrets
+.env
+.env.local
+
+# --- Python ------------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# --- Node / frontend ---------------------------------------------------------
+node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+
+# --- Tooling -----------------------------------------------------------------
+.freebuff/
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
