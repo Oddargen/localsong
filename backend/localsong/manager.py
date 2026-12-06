@@ -32,7 +32,7 @@ from .engines import BaseEngine, EngineContext, EngineError, create_engine
 from .engines.base import RuntimeMissing
 from .models import InstalledModel
 from .paths import Layout
-from .registry import SPECS, ModelSpec, get_spec
+from .registry import SPECS, ModelSpec, adapter_available, get_spec
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +127,12 @@ class ModelManager:
         )
 
     def compatibility(self, spec: ModelSpec, detected=None) -> tuple[str, str]:
+        if not adapter_available(spec):
+            return "adapter_missing", (
+                f"{spec.display_name} is catalogued but this build has no inference "
+                "adapter for it yet, so it cannot be loaded or used for generation."
+            )
+
         detected = detected or hardware.detect()
         packages = hardware.backend_packages()
         missing = [m for m in spec.runtime_modules if not packages.get(m, False)]

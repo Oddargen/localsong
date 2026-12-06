@@ -120,6 +120,17 @@ before a download starts.
 | **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
 | **ACE-Step 1.5 GGUF** | Turbo Q8_0 with the 1.7B or 4B planner — `Serveurperso/ACE-Step-1.5-GGUF` | Same songs as ACE-Step, run by the native acestep.cpp GGML runtime | MIT |
+| **MiniMax Music 3** | Full set (53.4 GB) + Q8_0 GGUF set (11.9 GB) | Songs up to five minutes with vocals, conditioned on lyrics and a style description | MiniMax community licence |
+| **ACE-Step v1** | 3.5B (`ACE-Music/ACE-Step-v1-3.5B`, 7.7 GB) | Original ACE-Step text-to-music, lighter than 1.5. No GGUF published | Apache-2.0 |
+| **Stable Audio 3 Small** | Music set (3.3 GB, gated) + Q8_0 GGUF (0.6 GB) | 0.5B music DiT with a T5Gemma text encoder | Stability AI Community Licence |
+
+**Catalogue-only entries.** MiniMax Music 3, ACE-Step v1 and Stable Audio 3 are
+listed with their real repository, size, licence and gating, and their weights can
+be downloaded, paused, verified and deleted like any other model. This build has
+no inference adapter for those three pipelines, so the app labels them *adapter
+not implemented* and refuses generation instead of queueing a job that cannot
+finish. Their GGUF conversions target other runtimes (audio.cpp for MiniMax,
+sa3.cpp for Stable Audio 3), which are not integrated yet either.
 
 ### GGUF checkpoints
 
