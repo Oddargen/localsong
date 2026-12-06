@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import __version__, hardware
 from ..config import CONFIG
 from ..db import get_db
-from ..deps import get_downloads, get_layout, get_manager
+from ..deps import get_downloads, get_installer, get_layout, get_manager
 from ..schemas import DiskInfo, GpuInfo, HardwareInfo, SystemStatus
 from ..security import check_local_origin
 from ..settings_store import all_settings, get_setting
@@ -106,6 +106,44 @@ def get_status(
         loaded_model=loaded.get("model_id"),
         llm_ready=bool(CONFIG.llm_model) and Path(CONFIG.llm_model).exists(),
     )
+
+
+@router.get("/runtimes")
+def runtimes(request: Request) -> dict:
+    """Installable backends, what is present, and the current install job."""
+    installer = get_installer(request)
+    return {
+        "runtimes": installer.runtimes(),
+        "install": installer.status(),
+        "allow_downloads": CONFIG.allow_downloads,
+    }
+
+
+@router.get("/install")
+def install_status(request: Request) -> dict:
+    return get_installer(request).status()
+
+
+@router.post("/install", status_code=status.HTTP_202_ACCEPTED)
+def install_runtime(request: Request, payload: dict) -> dict:
+    """Install one backend runtime, in the background, from an allow-list.
+
+    The client never sends a command: only a recipe name (`acestep`, `torch`, …).
+    Installing needs internet once; nothing is downloaded from a model repo here.
+    """
+    check_local_origin(request)
+    backend = str(payload.get("backend", "")).strip()
+    installer = get_installer(request)
+    try:
+        return installer.start(backend)
+    except KeyError:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"There is no install recipe named '{backend}'."
+        ) from None
+    except RuntimeError as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from None
 
 
 @router.get("/folders", response_model=list[dict])

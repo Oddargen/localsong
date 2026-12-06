@@ -128,6 +128,27 @@ export interface ModelRecord {
   compatibility_reason: string
   runtime_installed: boolean
   runtime_hint: string
+  install_backend: string
+}
+
+export interface RuntimeRecipe {
+  backend: string
+  label: string
+  description: string
+  installed: boolean
+  modules: Record<string, boolean>
+  needs_internet: boolean
+}
+
+export interface InstallStatus {
+  backend: string
+  label: string
+  status: 'idle' | 'running' | 'succeeded' | 'failed'
+  started_at: number | null
+  finished_at: number | null
+  exit_code: number | null
+  message: string
+  lines: string[]
 }
 
 export interface DownloadTask {

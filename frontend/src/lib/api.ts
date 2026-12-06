@@ -1,6 +1,8 @@
 import type {
   AppSettings,
   DownloadTask,
+  InstallStatus,
+  RuntimeRecipe,
   GenerationPayload,
   HardwareInfo,
   Job,
@@ -76,6 +78,14 @@ export const api = {
   storage: () => request<Record<string, unknown>>('/api/system/storage'),
   memory: () => request<{ memory: Record<string, number>; gpu: Record<string, number>[] }>('/api/system/memory'),
   folders: (path = '') => request<{ name: string; path: string; free_gb?: number }[]>(`/api/system/folders?path=${encodeURIComponent(path)}`),
+
+  runtimes: () =>
+    request<{ runtimes: RuntimeRecipe[]; install: InstallStatus; allow_downloads: boolean }>(
+      '/api/system/runtimes',
+    ),
+  installRuntime: (backend: string) =>
+    request<InstallStatus>('/api/system/install', json({ backend })),
+  installStatus: () => request<InstallStatus>('/api/system/install'),
 
   models: () => request<ModelRecord[]>('/api/models'),
   downloadModel: (modelId: string) =>

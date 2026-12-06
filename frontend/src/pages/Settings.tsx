@@ -4,6 +4,7 @@ import {
   FolderOpen,
   HardDrive,
   Info,
+  PackagePlus,
   RefreshCw,
   Save,
   ShieldCheck,
@@ -16,7 +17,7 @@ import StorageCleanup from '../components/StorageCleanup'
 import { api } from '../lib/api'
 import { formatBytes } from '../lib/format'
 import { useToast } from '../lib/toast'
-import type { AppSettings, HardwareInfo } from '../lib/types'
+import type { AppSettings, HardwareInfo, InstallStatus, RuntimeRecipe } from '../lib/types'
 
 const MODELS_PATHS = ['auto', 'cpu', 'cuda', 'rocm', 'mps', 'xpu']
 
@@ -31,6 +32,50 @@ export default function Settings() {
   const [browseOpen, setBrowseOpen] = useState(false)
   const [browsePath, setBrowsePath] = useState('')
   const [folders, setFolders] = useState<{ name: string; path: string; free_gb?: number }[]>([])
+  const [runtimes, setRuntimes] = useState<RuntimeRecipe[]>([])
+  const [install, setInstall] = useState<InstallStatus | null>(null)
+  const [installing, setInstalling] = useState<string | null>(null)
+
+  const loadRuntimes = () => {
+    api
+      .runtimes()
+      .then((payload) => {
+        setRuntimes(payload.runtimes)
+        setInstall(payload.install)
+      })
+      .catch(() => undefined)
+  }
+
+  const installRuntime = async (backend: string) => {
+    setInstalling(backend)
+    try {
+      setInstall(await api.installRuntime(backend))
+    } catch (error) {
+      setInstalling(null)
+      push(error instanceof Error ? error.message : 'Could not start the install', 'error')
+    }
+  }
+
+  // Poll while pip/ git runs, then report the real outcome and refresh the list.
+  useEffect(() => {
+    if (install?.status !== 'running') return undefined
+    const timer = setInterval(async () => {
+      try {
+        const status = await api.installStatus()
+        setInstall(status)
+        if (status.status === 'running') return
+        clearInterval(timer)
+        setInstalling(null)
+        push(status.message, status.status === 'succeeded' ? 'success' : 'error')
+        loadRuntimes()
+        api.hardware().then(setHardware).catch(() => undefined)
+      } catch {
+        clearInterval(timer)
+        setInstalling(null)
+      }
+    }, 1500)
+    return () => clearInterval(timer)
+  }, [install?.status])
 
   const load = () => {
     api
@@ -43,6 +88,7 @@ export default function Settings() {
       .catch((error) => push(error instanceof Error ? error.message : 'Cannot load settings', 'error'))
     api.hardware().then(setHardware).catch(() => undefined)
     api.storage().then(setStorage).catch(() => undefined)
+    loadRuntimes()
   }
 
   useEffect(load, [])
@@ -452,12 +498,54 @@ export default function Settings() {
             </div>
           ))}
         </div>
+        <div className="mt-4 space-y-2">
+          {runtimes.map((recipe) => (
+            <div
+              key={recipe.backend}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[12px] text-haze-200">
+                  <Cpu size={11} /> {recipe.label}
+                </p>
+                <p className="text-[11px] leading-relaxed text-haze-500">{recipe.description}</p>
+              </div>
+              {recipe.installed ? (
+                <span className="flex items-center gap-1 text-[11px] text-pine">
+                  <CheckCircle2 size={12} /> installed
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-ghost text-xs"
+                  onClick={() => installRuntime(recipe.backend)}
+                  disabled={installing !== null || install?.status === 'running'}
+                >
+                  {installing === recipe.backend ? <Spinner size={13} /> : <PackagePlus size={13} />}{' '}
+                  Install
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {install && install.status !== 'idle' ? (
+          <div className="mt-3 rounded-lg border border-ink-700 bg-ink-950 p-2.5">
+            <p className="text-[11px] text-haze-300">
+              {install.status === 'running' ? `Installing ${install.label}…` : install.message}
+            </p>
+            {install.lines.length ? (
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[10px] leading-relaxed text-haze-500">
+                {install.lines.slice(-12).join('\n')}
+              </pre>
+            ) : null}
+          </div>
+        ) : null}
+
         <p className="mt-3 text-[11px] leading-relaxed text-haze-500">
-          Install a backend with{' '}
-          <code className="rounded bg-ink-900 px-1 py-0.5 font-mono">
-            python tools/install_backend.py --backend acestep
-          </code>{' '}
-          (needs internet once). LocalSong is version {settings.env.offline ? 'offline-first' : 'network-enabled'}.
+          Install runs inside LocalSong's own Python and needs internet once; model weights are
+          never fetched here. LocalSong is version{' '}
+          {settings.env.offline ? 'offline-first' : 'network-enabled'}.
         </p>
       </section>
 

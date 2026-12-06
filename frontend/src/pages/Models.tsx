@@ -6,6 +6,7 @@ import {
   FolderInput,
   HardDrive,
   Loader2,
+  PackagePlus,
   Pause,
   Play,
   RefreshCw,
@@ -61,6 +62,7 @@ export default function Models() {
   const [importModel, setImportModel] = useState<ModelRecord | null>(null)
   const [importPath, setImportPath] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [installing, setInstalling] = useState<string | null>(null)
   const [profile, setProfile] = useState<QualityProfile>('balanced')
   const [browsePath, setBrowsePath] = useState('')
   const [folders, setFolders] = useState<{ name: string; path: string; free_gb?: number }[]>([])
@@ -131,6 +133,25 @@ export default function Models() {
       push(error instanceof Error ? error.message : 'Delete failed', 'error')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  // Installs the missing Python backend behind a model, without a terminal.
+  const installRuntime = async (backend: string) => {
+    setInstalling(backend)
+    try {
+      let status = await api.installRuntime(backend)
+      const deadline = Date.now() + 20 * 60 * 1000
+      while (status.status === 'running' && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        status = await api.installStatus()
+      }
+      push(status.message, status.status === 'succeeded' ? 'success' : 'error')
+      refresh()
+    } catch (error) {
+      push(error instanceof Error ? error.message : 'Install failed', 'error')
+    } finally {
+      setInstalling(null)
     }
   }
 
@@ -318,6 +339,8 @@ export default function Models() {
                 onUnload={unload}
                 onVerify={() => verify(record)}
                 onDelete={() => setPendingDelete(record)}
+                onInstallRuntime={installRuntime}
+                installing={installing}
               />
             ))}
           </div>
@@ -343,6 +366,8 @@ export default function Models() {
               record={record}
               busy={busyId === record.spec.id}
               onDownload={() => setPendingDownload(record)}
+              onInstallRuntime={installRuntime}
+              installing={installing}
               onImport={() => {
                 setImportModel(record)
                 setImportOpen(true)
@@ -537,6 +562,8 @@ function ModelCard({
   onImport,
   onVerify,
   onDelete,
+  onInstallRuntime,
+  installing,
 }: {
   record: ModelRecord
   busy?: boolean
@@ -546,6 +573,8 @@ function ModelCard({
   onImport?: () => void
   onVerify?: () => void
   onDelete?: () => void
+  onInstallRuntime?: (backend: string) => void
+  installing?: string | null
 }) {
   const compatClass = COMPAT_STYLES[record.compatibility] ?? COMPAT_STYLES.unknown
   const nonCommercial = /nc|non-commercial/i.test(record.spec.license)
@@ -604,6 +633,17 @@ function ModelCard({
         <p className="mt-2 rounded-lg border border-sky-500/20 bg-sky-500/5 px-2 py-1.5 font-mono text-[10px] leading-relaxed text-sky-300">
           {record.runtime_hint}
         </p>
+      ) : null}
+      {record.compatibility === 'runtime_missing' && record.install_backend ? (
+        <button
+          type="button"
+          className="btn-ghost mt-2 self-start text-xs"
+          onClick={() => onInstallRuntime?.(record.install_backend)}
+          disabled={Boolean(installing)}
+        >
+          {installing === record.install_backend ? <Spinner size={13} /> : <PackagePlus size={13} />}{' '}
+          Install runtime
+        </button>
       ) : null}
       {record.spec.license_note ? (
         <p className="mt-2 text-[10px] leading-relaxed text-ochre/70">{record.spec.license_note}</p>

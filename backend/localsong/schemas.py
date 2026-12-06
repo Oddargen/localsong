@@ -124,6 +124,8 @@ class ModelRecord(BaseModel):
     compatibility_reason: str = ""
     runtime_installed: bool = False
     runtime_hint: str = ""
+    # Install recipe ("acestep", "torch", …) that fixes a missing runtime, if any.
+    install_backend: str = ""
 
 
 class DownloadCreate(BaseModel):

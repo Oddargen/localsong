@@ -12,6 +12,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import audio as audio_tools
+from ..cleanup import sweep
 from ..db import get_db
 from ..deps import get_layout
 from ..generation.store import export_filename, waveform_for
@@ -173,6 +174,7 @@ def delete_track(
     track = db.get(Track, require_id(track_id, "track"))
     if track is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found.")
+    sweep(layout)
     remove_track_files(track, layout)
     db.query(PlaylistTrack).filter(PlaylistTrack.track_id == track.id).delete()
     db.delete(track)
