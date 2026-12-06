@@ -8,6 +8,7 @@ the generation pre-flight refuses them instead of queueing a job that must fail.
 
 from __future__ import annotations
 
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -21,10 +22,8 @@ from localsong.schemas import GenerationRequest as ApiRequest
 
 CATALOGUE_IDS = (
     "minimax-music3",
-    "minimax-music3-gguf-q8",
     "acestep-v1-3-5b",
     "stable-audio-3-small-music",
-    "stable-audio-3-small-music-gguf-q8",
 )
 
 
@@ -34,10 +33,8 @@ def test_entry_is_catalogued_but_not_runnable(model_id: str) -> None:
 
     assert spec.repo_id in {
         "MiniMaxAI/MiniMax-Music3",
-        "Serveurperso/MiniMax-Music3-GGUF",
         "ACE-Music/ACE-Step-v1-3.5B",
         "stabilityai/stable-audio-3-small-music",
-        "thepatch/stable-audio-3-small-music-GGUF",
     }
     assert spec.license and spec.license_url.startswith("http")
     assert spec.capabilities
@@ -55,13 +52,20 @@ def test_catalogue_sizes_match_their_components(model_id: str) -> None:
 
 
 def test_gguf_components_download_only_their_files() -> None:
-    for model_id in ("minimax-music3-gguf-q8", "stable-audio-3-small-music-gguf-q8"):
+    for model_id in (
+        "acestep-gguf-turbo-q8",
+        "minimax-music3-gguf-q8",
+        "stable-audio-3-small-music-gguf-q8",
+    ):
         spec = registry.get_spec(model_id)
         for component in spec.components:
             assert component.patterns, f"{model_id}:{component.label} has no pattern"
-            assert component.patterns == component.provides
+            for needed in component.provides:
+                assert any(fnmatch(needed, pattern) for pattern in component.patterns), (
+                    f"{model_id}:{needed}"
+                )
             for pattern in component.patterns:
-                assert pattern.endswith(".gguf")
+                assert pattern.endswith(".gguf") or pattern.endswith(".json")
 
 
 def test_gated_repository_is_declared() -> None:

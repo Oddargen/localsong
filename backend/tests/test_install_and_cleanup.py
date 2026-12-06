@@ -88,6 +88,7 @@ def test_runtime_list_is_an_allow_list(client):
 
     backends = {row["backend"] for row in payload["runtimes"]}
     assert {"torch", "musicgen", "acestep", "heartmula", "yue", "llm"} <= backends
+    assert {"acestep_cpp", "audiocpp", "sa3_cpp"} <= backends
     assert payload["install"]["status"] in {"idle", "running", "succeeded", "failed"}
 
 
@@ -112,9 +113,11 @@ def test_model_records_name_the_recipe_that_fixes_them(client):
 
     acestep = next(row for row in rows if row["spec"]["family"] == "acestep")
     assert acestep["install_backend"] == "acestep"
-    # GGUF entries need a native binary, not a pip package: no recipe offered.
+    # GGUF entries need a native runtime, so they name its install recipe.
     gguf = next(row for row in rows if row["spec"]["family"] == "acestep_gguf")
-    assert gguf["install_backend"] == ""
+    assert gguf["install_backend"] == "acestep_cpp"
+    minimax = next(row for row in rows if row["spec"]["id"] == "minimax-music3-gguf-q8")
+    assert minimax["install_backend"] == "audiocpp"
 
 
 def test_install_runs_the_recipe_commands(client, monkeypatch):
@@ -123,12 +126,16 @@ def test_install_runs_the_recipe_commands(client, monkeypatch):
     calls: list[list[str]] = []
 
     def fake_run(command, emit):
-        calls.append(command)
+        calls.append(list(command))
         emit(f"ran {' '.join(command)}")
         return 0
 
     monkeypatch.setattr(module, "run_command", fake_run)
-    monkeypatch.setattr(module, "plan", lambda key: [["python", "-m", "pip", "install", "acestep"]])
+    monkeypatch.setattr(
+        module,
+        "plan",
+        lambda key: [module.Command(("python", "-m", "pip", "install", "acestep"))],
+    )
     monkeypatch.setattr(module, "module_present", lambda name: False)
 
     started = client.post("/api/system/install", json={"backend": "acestep"})
@@ -149,7 +156,11 @@ def test_install_reports_a_failure_honestly(client, monkeypatch):
     from localsong import installer as module
 
     monkeypatch.setattr(module, "run_command", lambda command, emit: 2)
-    monkeypatch.setattr(module, "plan", lambda key: [["python", "-m", "pip", "install", "nope"]])
+    monkeypatch.setattr(
+        module,
+        "plan",
+        lambda key: [module.Command(("python", "-m", "pip", "install", "nope"))],
+    )
 
     assert client.post("/api/system/install", json={"backend": "heartmula"}).status_code == 202
 

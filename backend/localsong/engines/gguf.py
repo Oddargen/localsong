@@ -13,7 +13,6 @@ that runs it is a separate executable built by the user.
 from __future__ import annotations
 
 import os
-import shutil
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -254,36 +253,12 @@ def select_components(files: list[GGUFFile]) -> dict[str, GGUFFile]:
 def find_acestep_cpp(names: tuple[str, ...], *extra_dirs: Path) -> dict[str, Path]:
     """Locate `ace-lm`, `ace-synth`, ... from an env var, PATH or a models folder.
 
-    `LOCALSONG_ACESTEP_CPP` may be either a directory (the acestep.cpp checkout
-    or build folder) or the binary itself. Windows builds add `.exe`.
+    Kept as a named helper because the adapter and its tests use it; the search
+    itself is shared with the other native runtimes in `engines.native`.
     """
-    candidates: list[Path] = []
-    raw = os.environ.get("LOCALSONG_ACESTEP_CPP", "").strip()
-    if raw:
-        base = Path(raw).expanduser()
-        if base.is_file():
-            candidates.extend([base.parent, base.parent / "build"])
-        else:
-            candidates.extend(
-                [base, base / "build", base / "bin", base / "build" / "bin"]
-            )
-    for directory in extra_dirs:
-        candidates.extend([Path(directory) / "bin", Path(directory)])
+    from .native import find_binaries
 
-    found: dict[str, Path] = {}
-    for name in names:
-        for directory in candidates:
-            for candidate in (directory / name, directory / f"{name}.exe"):
-                if candidate.is_file():
-                    found[name] = candidate
-                    break
-            if name in found:
-                break
-        if name not in found:
-            located = shutil.which(name)
-            if located:
-                found[name] = Path(located)
-    return found
+    return find_binaries("LOCALSONG_ACESTEP_CPP", names, *extra_dirs)
 
 
 def binary(name: str) -> str:

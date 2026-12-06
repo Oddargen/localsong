@@ -105,6 +105,24 @@ class ModelSpec:
     def family_label(self) -> str:
         return FAMILY_LABELS.get(self.family, self.family)
 
+    @property
+    def runtime_env(self) -> str:
+        """Environment variable that overrides where the native runtime is."""
+        if not self.runtime_binaries:
+            return ""
+        from .engines.native import runtime_env
+
+        return runtime_env(self.engine)
+
+    @property
+    def runtime_label(self) -> str:
+        """Human name of the native runtime, e.g. `audio.cpp`."""
+        if not self.runtime_binaries:
+            return ""
+        from .engines.native import runtime_label
+
+        return runtime_label(self.engine)
+
     def supports(self, capability: str) -> bool:
         return capability in self.capabilities
 
@@ -135,12 +153,13 @@ FAMILY_NOTES = {
         "ACE-Step 1.0 pipeline; the adapter is not written yet."
     ),
     "minimax": (
-        "MiniMax Music 3: lyrics-conditioned full songs up to five minutes. Large "
-        "diffusers checkpoints plus GGUF conversions for GGML runtimes."
+        "MiniMax Music 3: lyrics-conditioned full songs up to five minutes. The GGUF "
+        "package runs on the audio.cpp GGML runtime; the original diffusers checkpoint "
+        "is catalogued but has no adapter here."
     ),
     "stable_audio": (
         "Stable Audio 3 Small from Stability AI: a 0.5B music DiT with a T5Gemma "
-        "text encoder, including a sub-1 GB GGUF conversion."
+        "text encoder. The GGUF set runs on the sa3.cpp GGML runtime."
     ),
     "heartmula": (
         "HeartMuLa OSS, a lyrics-conditioned full-song model with multilingual vocals. "
@@ -527,10 +546,11 @@ ACE_GGUF_SPECS: tuple[ModelSpec, ...] = (
 # (file list, summed size, licence field, gating) - nothing is estimated except
 # hardware figures, which are marked as such in the notes.
 MINIMAX_CARD = "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
-MINIMAX_GGUF = "Serveurperso/MiniMax-Music3-GGUF"
+MINIMAX_GGUF = "audio-cpp/MiniMax-Music3-GGUF"
 ACE_V1_REPO = "ACE-Music/ACE-Step-v1-3.5B"
 SA3_REPO = "stabilityai/stable-audio-3-small-music"
 SA3_GGUF = "thepatch/stable-audio-3-small-music-GGUF"
+SA3_T5_GGUF = "thepatch/t5gemma-b-b-ul2-GGUF"
 
 CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
     ModelSpec(
@@ -580,13 +600,13 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
         id="minimax-music3-gguf-q8",
         display_name="MiniMax Music 3 GGUF (Q8_0)",
         family="minimax",
-        engine="",
+        engine="minimax_gguf",
         description=(
             "The same MiniMax Music 3 pipeline as GGUF: language model Q8_0, transformer "
             "Q8_0, RVQ depth decoder Q8_0 plus F32 condition encoder and vocoder."
         ),
         repo_id=MINIMAX_GGUF,
-        approx_size_gb=11.9,
+        approx_size_gb=12.6,
         license="MiniMax Music 3 Community Licence",
         license_url=MINIMAX_CARD,
         capabilities=(
@@ -600,48 +620,57 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
         min_vram_gb=8,
         recommended_vram_gb=12,
         cpu_supported=True,
-        required_package="a GGML runtime for MiniMax Music 3 (audio.cpp)",
+        required_package="audio.cpp (audiocpp_cli)",
         runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
         components=(
             Component(
                 MINIMAX_GGUF,
                 ".",
-                0.09,
-                "Condition encoder (F32)",
-                provides=("MiniMax-Music3-condition_encoder-F32.gguf",),
-                patterns=("MiniMax-Music3-condition_encoder-F32.gguf",),
-            ),
-            Component(
-                MINIMAX_GGUF,
-                ".",
-                8.50,
+                9.21,
                 "Language model (Q8_0)",
-                provides=("MiniMax-Music3-language_model-Q8_0.gguf",),
-                patterns=("MiniMax-Music3-language_model-Q8_0.gguf",),
+                provides=("language_model_q8_0.gguf",),
+                patterns=("language_model_q8_0.gguf",),
             ),
             Component(
                 MINIMAX_GGUF,
                 ".",
-                2.42,
-                "Transformer (Q8_0)",
-                provides=("MiniMax-Music3-transformer-Q8_0.gguf",),
-                patterns=("MiniMax-Music3-transformer-Q8_0.gguf",),
+                2.43,
+                "Flow transformer (Q8_0)",
+                provides=("transformer_q8_0.gguf",),
+                patterns=("transformer_q8_0.gguf",),
             ),
             Component(
                 MINIMAX_GGUF,
                 ".",
-                0.64,
+                0.67,
                 "RVQ depth decoder (Q8_0)",
-                provides=("MiniMax-Music3-rvq_depth_decoder-Q8_0.gguf",),
-                patterns=("MiniMax-Music3-rvq_depth_decoder-Q8_0.gguf",),
+                provides=("rvq_depth_decoder_q8_0.gguf",),
+                patterns=("rvq_depth_decoder_q8_0.gguf",),
             ),
             Component(
                 MINIMAX_GGUF,
                 ".",
-                0.29,
-                "Vocoder (F32)",
-                provides=("MiniMax-Music3-vocoder-F32.gguf",),
-                patterns=("MiniMax-Music3-vocoder-F32.gguf",),
+                0.09,
+                "Condition encoder",
+                provides=("condition_encoder.gguf",),
+                patterns=("condition_encoder.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                0.20,
+                "Vocoder",
+                provides=("vocoder.gguf",),
+                patterns=("vocoder.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                0.02,
+                "Component configs and tokenizer",
+                provides=("config.json", "tokenizer/tokenizer.json"),
+                patterns=("config.json", "config/*.json", "tokenizer/*.json"),
             ),
         ),
         quality_rank=93,
@@ -649,8 +678,8 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
             "Weights carry the MiniMax community licence; the GGUF conversion adds no terms."
         ),
         notes=(
-            CATALOGUE_ONLY_NOTE + " The GGUF files are published for GGML runtimes "
-            "(the audio.cpp / hot-step-cpp family); LocalSong does not drive those yet."
+            "Runs on the audio.cpp GGML runtime (audiocpp_cli --family minimax_music3). "
+            "Install audio.cpp from Settings → Backend packages, then generate here."
         ),
     ),
     ModelSpec(
@@ -698,8 +727,8 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
         license_note="Code and weights Apache-2.0.",
         notes=(
             CATALOGUE_ONLY_NOTE + " ACE-Step v1 uses the 1.0 pipeline, which is a "
-            "different API from the 1.5 adapter; no GGUF conversion is published for it "
-            "on Hugging Face."
+            "different API from the 1.5 adapters, and no GGUF conversion is published "
+            "for it — audio.cpp's ace_step family is ACE-Step 1.5 only."
         ),
     ),
     ModelSpec(
@@ -743,13 +772,13 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
         id="stable-audio-3-small-music-gguf-q8",
         display_name="Stable Audio 3 Small GGUF (Q8_0)",
         family="stable_audio",
-        engine="",
+        engine="stable_audio_gguf",
         description=(
             "Q8_0 GGUF conversion of Stable Audio 3 Small: 0.5B DiT plus the SAME-S "
             "conditioning encoder, under 1 GB together."
         ),
         repo_id=SA3_GGUF,
-        approx_size_gb=0.6,
+        approx_size_gb=1.15,
         license="Stability AI Community Licence",
         license_url="https://huggingface.co/stabilityai/stable-audio-3-small-music",
         capabilities=("text2music", "instrumental", "duration_control"),
@@ -757,8 +786,9 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
         min_vram_gb=2,
         recommended_vram_gb=4,
         cpu_supported=True,
-        required_package="a GGML runtime for Stable Audio 3 (sa3.cpp)",
+        required_package="sa3.cpp (sa3-generate)",
         runtime_modules=(),
+        runtime_binaries=("sa3-generate",),
         components=(
             Component(
                 SA3_GGUF,
@@ -772,19 +802,44 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
                 SA3_GGUF,
                 ".",
                 0.11,
-                "SAME-S encoder (Q8_0)",
+                "SAME-S autoencoder (Q8_0)",
                 provides=("stable-audio-3-small-music-same-s-v1.0-Q8_0.gguf",),
                 patterns=("stable-audio-3-small-music-same-s-v1.0-Q8_0.gguf",),
+            ),
+            Component(
+                SA3_GGUF,
+                ".",
+                0.001,
+                "Conditioner sidecar (F32)",
+                provides=("stable-audio-3-small-music-conditioner-v1.0-F32.gguf",),
+                patterns=("stable-audio-3-small-music-conditioner-v1.0-F32.gguf",),
+            ),
+            Component(
+                SA3_T5_GGUF,
+                ".",
+                0.53,
+                "T5Gemma text encoder (F16)",
+                provides=("t5gemma-b-b-ul2-encoder-0.3B-v1.0-F16.gguf",),
+                patterns=("t5gemma-b-b-ul2-encoder-0.3B-v1.0-F16.gguf",),
+            ),
+            Component(
+                SA3_T5_GGUF,
+                ".",
+                0.02,
+                "Tokenizer vocabulary",
+                provides=("t5gemma-b-b-ul2-v1.0-vocab.gguf",),
+                patterns=("t5gemma-b-b-ul2-v1.0-vocab.gguf",),
             ),
         ),
         quality_rank=72,
         license_note=(
-            "Community-licence weights; the GGUF conversion adds no terms. Check the "
-            "converter's card for the text-encoder file the runtime expects."
+            "Community-licence Stable Audio 3 weights; the T5Gemma encoder ships under "
+            "the Gemma licence. Read both cards before commercial use."
         ),
         notes=(
-            CATALOGUE_ONLY_NOTE + " This repo ships the DiT and conditioning encoder "
-            "only; a sa3.cpp-family runtime supplies the rest."
+            "Runs on the sa3.cpp GGML runtime (sa3-generate). A model is five files: "
+            "DiT, SAME autoencoder, conditioner, T5Gemma encoder and tokenizer. Install "
+            "sa3.cpp from Settings → Backend packages, then generate here."
         ),
     ),
 )
@@ -1060,11 +1115,11 @@ SPECS: tuple[ModelSpec, ...] = (
 
 # Families whose inference adapter is not written yet. Their models can be
 # downloaded; they are never offered as runnable.
-CATALOGUE_ONLY_ENGINES: frozenset[str] = frozenset({"", "minimax", "stable_audio", "acestep_v1"})
+CATALOGUE_ONLY_ENGINES: frozenset[str] = frozenset({"", "acestep_v1"})
 
 
 def adapter_available(spec: ModelSpec) -> bool:
-    return bool(spec.engine) and spec.engine not in {"minimax", "stable_audio", "acestep_v1"}
+    return bool(spec.engine) and spec.engine not in CATALOGUE_ONLY_ENGINES
 
 MODEL_INDEX: dict[str, ModelSpec] = {spec.id: spec for spec in SPECS}
 
