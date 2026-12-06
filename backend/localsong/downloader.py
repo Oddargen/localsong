@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 FAMILY_DIRS = {
     "acestep": "acestep",
+    "acestep_gguf": "acestep-gguf",
     "heartmula": "heartmula",
     "yue": "yue2",
     "musicgen": "musicgen",
@@ -54,6 +55,12 @@ def component_target(layout: Layout, spec: ModelSpec, component: Component) -> P
         return None
     root = family_root(layout, spec)
     return root if component.folder in {".", ""} else root / component.folder
+
+
+def _matches(name: str, patterns: tuple[str, ...]) -> bool:
+    from fnmatch import fnmatch
+
+    return any(fnmatch(name, pattern) for pattern in patterns)
 
 
 def _download_in_flight(target: Path) -> bool:
@@ -261,6 +268,9 @@ class DownloadManager:
                     token=CONFIG.hf_token or None,
                 )
                 for sibling in info.siblings or []:
+                    name = getattr(sibling, "rfilename", "")
+                    if component.patterns and not _matches(name, component.patterns):
+                        continue
                     size = getattr(sibling, "size", None)
                     if size is None and getattr(sibling, "lfs", None):
                         size = getattr(sibling.lfs, "size", None)
@@ -352,6 +362,10 @@ class DownloadManager:
             "token": CONFIG.hf_token or None,
             "max_workers": 4,
         }
+        # GGUF repositories hold every quantisation of every component; only
+        # fetch the files this model entry actually needs.
+        if component.patterns:
+            kwargs["allow_patterns"] = list(component.patterns)
         if tqdm_cls is not None:
             kwargs["tqdm_class"] = tqdm_cls
 

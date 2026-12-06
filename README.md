@@ -119,6 +119,31 @@ before a download starts.
 | **HeartMuLa** | OSS 3B, RL OSS 3B | Lyrics-to-song, multilingual vocals, genre + structure control | Apache-2.0 |
 | **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
+| **ACE-Step 1.5 GGUF** | Turbo Q8_0 with the 1.7B or 4B planner — `Serveurperso/ACE-Step-1.5-GGUF` | Same songs as ACE-Step, run by the native acestep.cpp GGML runtime | MIT |
+
+### GGUF checkpoints
+
+GGUF is a quantised container format, so a GGUF set needs a runtime that reads it:
+for music that is [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp), a
+C++17/GGML build of ACE-Step 1.5. LocalSong manages those files like any other
+model — download, pause/resume, verify, delete — and runs them without touching
+PyTorch, which keeps peak memory far below the 2B checkpoint.
+
+1. Build the runtime once (internet, CMake, a C++ compiler):
+   ```
+   git clone --recurse-submodules https://github.com/ServeurpersoCom/acestep.cpp
+   cd acestep.cpp
+   buildcpu.cmd          :: or buildcuda.cmd / buildvulkan.cmd
+   ```
+2. Point the app at it in `.env`: `LOCALSONG_ACESTEP_CPP=D:\tools\acestep.cpp`
+3. Restart, open **Models → ACE-Step 1.5 GGUF** and download the set (5.4 GB for
+   the 1.7B planner, 7.7 GB for 4B).
+
+A GGUF set is four files: text encoder, planner LM, DiT and VAE. The app inspects
+their GGUF headers (architecture, tensor count, quantisation), shows what it
+found, and refuses to generate until all four are present and `ace-lm` /
+`ace-synth` are found. Anything already downloaded elsewhere can be dropped into
+`models/acestep-gguf/` or imported from the Models page.
 
 ### Honest capability notes
 
@@ -233,6 +258,7 @@ Adding a model family = write an adapter in `engines/`, add specs to
 | `LOCALSONG_OFFLINE` | `1` | Enforce offline libraries |
 | `LOCALSONG_ALLOW_DOWNLOADS` | `1` | Permit the download manager |
 | `LOCALSONG_LLM_MODEL` | empty | GGUF file for lyric generation |
+| `LOCALSONG_ACESTEP_CPP` | empty | acestep.cpp checkout or build folder; without it GGUF checkpoints stay disabled |
 
 ---
 
@@ -284,6 +310,7 @@ engine, and prints the resulting file, duration and stream check.
 | --- | --- |
 | "The interface is not built yet" | `npm --prefix frontend run build` |
 | Model card says *Runtime not installed* | `python tools\install_backend.py --backend <family>` |
+| GGUF model says *acestep.cpp is not installed* | Build acestep.cpp and set `LOCALSONG_ACESTEP_CPP` to the checkout or its `build` folder, then restart |
 | "Needs a GPU with N GB VRAM" | Real limit. Use a CPU-capable checkpoint (ACE-Step 2B Turbo, MusicGen Small/Medium) or a smaller model |
 | GPU out of memory | Low memory profile, shorter duration, smaller checkpoint, close other GPU apps |
 | MP3/FLAC export or trimming unavailable | Install FFmpeg and restart |

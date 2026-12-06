@@ -19,7 +19,9 @@ def test_every_spec_is_complete():
         assert spec.license_url.startswith("http")
         assert spec.capabilities, spec.id
         assert spec.components, spec.id
-        assert spec.engine in {"acestep", "heartmula", "musicgen", "yue2"}
+        assert spec.engine in {"acestep", "acestep_gguf", "heartmula", "musicgen", "yue2"}
+        if spec.runtime_binaries:
+            assert not spec.runtime_modules, spec.id
         assert spec.min_ram_gb > 0
         assert spec.quality_rank > 0
 

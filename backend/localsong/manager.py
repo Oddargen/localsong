@@ -55,6 +55,19 @@ class ModelManager:
         self._loading: str | None = None
         self._imports: dict[str, dict[str, str]] = {}
 
+    # -- runtime discovery -------------------------------------------------
+    def binaries(self, spec: ModelSpec) -> dict[str, Path]:
+        """Native executables a family needs (GGUF models run on acestep.cpp)."""
+        if not spec.runtime_binaries:
+            return {}
+        from .downloader import FAMILY_DIRS
+        from .engines.gguf import find_acestep_cpp
+
+        return find_acestep_cpp(
+            spec.runtime_binaries,
+            self.layout.models / FAMILY_DIRS.get(spec.family, spec.family),
+        )
+
     # -- catalogue ---------------------------------------------------------
     def records(self, db: Session, include_loaded: bool = True) -> list[dict[str, Any]]:
         detected = hardware.detect()
@@ -65,7 +78,11 @@ class ModelManager:
             installed = model_installed(self.layout, spec)
             record_db = db.get(InstalledModel, spec.id)
             compatibility, reason = self.compatibility(spec, detected)
-            runtime_ok = all(packages.get(module, False) for module in spec.runtime_modules)
+            binaries = self.binaries(spec)
+            runtime_ok = (
+                all(packages.get(module, False) for module in spec.runtime_modules)
+                and len(binaries) == len(spec.runtime_binaries)
+            )
             rows.append(
                 {
                     "spec": spec,
@@ -80,13 +97,26 @@ class ModelManager:
                     "compatibility": compatibility,
                     "compatibility_reason": reason,
                     "runtime_installed": runtime_ok,
-                    "runtime_hint": self.runtime_hint(spec, packages),
+                    "runtime_hint": self.runtime_hint(spec, packages, binaries),
                 }
             )
         return rows
 
-    @staticmethod
-    def runtime_hint(spec: ModelSpec, packages: dict[str, bool]) -> str:
+    def runtime_hint(
+        self,
+        spec: ModelSpec,
+        packages: dict[str, bool],
+        binaries: dict[str, Path] | None = None,
+    ) -> str:
+        if spec.runtime_binaries:
+            found = self.binaries(spec) if binaries is None else binaries
+            missing_bins = [name for name in spec.runtime_binaries if name not in found]
+            if missing_bins:
+                return (
+                    f"Missing native runtime: {', '.join(missing_bins)}. Build acestep.cpp "
+                    "and set LOCALSONG_ACESTEP_CPP to the checkout or build folder."
+                )
+            return ""
         missing = [module for module in spec.runtime_modules if not packages.get(module, False)]
         if not missing:
             return ""
@@ -104,6 +134,15 @@ class ModelManager:
             return "runtime_missing", (
                 f"The {spec.family_label} runtime is not installed ({', '.join(missing)})."
             )
+
+        if spec.runtime_binaries:
+            found = self.binaries(spec)
+            missing_bins = [name for name in spec.runtime_binaries if name not in found]
+            if missing_bins:
+                return "runtime_missing", (
+                    f"The {spec.family_label} runtime is not installed "
+                    f"(missing {', '.join(missing_bins)})."
+                )
 
         if detected.ram_total_gb < spec.min_ram_gb:
             return "ram_low", (

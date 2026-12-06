@@ -22,6 +22,7 @@ ENGINES: dict[str, type[BaseEngine]] = {}
 
 def _register() -> None:
     from .acestep import AceStepEngine
+    from .acestep_gguf import AceStepGGUFEngine
     from .heartmula import HeartMuLaEngine
     from .musicgen import MusicGenEngine
     from .yue2 import YuE2Engine
@@ -29,6 +30,7 @@ def _register() -> None:
     ENGINES.update(
         {
             "acestep": AceStepEngine,
+            "acestep_gguf": AceStepGGUFEngine,
             "heartmula": HeartMuLaEngine,
             "musicgen": MusicGenEngine,
             "yue2": YuE2Engine,
