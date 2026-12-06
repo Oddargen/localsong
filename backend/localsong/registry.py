@@ -67,6 +67,9 @@ class Component:
     # True = keep it in the Hugging Face cache, for libraries that resolve
     # models by repository id internally (YuE2).
     cache: bool = False
+    # Restrict the download to these repo paths. GGUF repos ship every quant
+    # of every component (tens of GB), so a component here names its files.
+    patterns: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,9 @@ class ModelSpec:
     notes: str = ""
     tasks: tuple[str, ...] = ("text2music",)
     hf_gated: bool = False
+    # Native executables this family needs instead of importable packages
+    # (GGUF checkpoints run on acestep.cpp, not PyTorch).
+    runtime_binaries: tuple[str, ...] = ()
 
     @property
     def family_label(self) -> str:
@@ -105,6 +111,7 @@ class ModelSpec:
 
 FAMILY_LABELS = {
     "acestep": "ACE-Step 1.5",
+    "acestep_gguf": "ACE-Step 1.5 GGUF",
     "heartmula": "HeartMuLa",
     "yue": "YuE2",
     "musicgen": "MusicGen",
@@ -114,6 +121,11 @@ FAMILY_NOTES = {
     "acestep": (
         "Official ACE-Step 1.5 pipeline (DiT + 5Hz language model). Best all-round "
         "choice: full songs, vocals, repaint, cover and continuation."
+    ),
+    "acestep_gguf": (
+        "The same ACE-Step 1.5 models as GGUF quantised weights, executed by the "
+        "acestep.cpp GGML runtime on CPU, CUDA, Metal or Vulkan. Much lower memory "
+        "than the PyTorch build; needs a local acestep.cpp build."
     ),
     "heartmula": (
         "HeartMuLa OSS, a lyrics-conditioned full-song model with multilingual vocals. "
@@ -353,6 +365,137 @@ ACE_SPECS: tuple[ModelSpec, ...] = (
         quality_rank=90,
         license_note="Code and weights MIT.",
         tasks=("text2music", "extract", "lego", "complete", "repaint", "cover"),
+    ),
+)
+
+# GGUF suite published for the acestep.cpp GGML runtime. The repository holds
+# every quantisation of every component (~97 GB); each entry below names only
+# the four files a run needs, so the download stays 5-8 GB.
+GGUF_REPO = "Serveurperso/ACE-Step-1.5-GGUF"
+GGUF_LICENSE_URL = "https://github.com/ServeurpersoCom/acestep.cpp/blob/master/LICENSE"
+GGUF_CAPABILITIES: tuple[Capability, ...] = (
+    "text2music",
+    "lyrics",
+    "vocals",
+    "instrumental",
+    "cover",
+    "repaint",
+    "variation",
+    "multilingual",
+    "genre_control",
+    "bpm",
+    "key",
+    "duration_control",
+    "batch",
+)
+
+
+def _gguf_components(lm_file: str, lm_size: float, lm_label: str) -> tuple[Component, ...]:
+    return (
+        Component(
+            GGUF_REPO,
+            ".",
+            0.75,
+            "Qwen3 text encoder (Q8_0)",
+            provides=("Qwen3-Embedding-0.6B-Q8_0.gguf",),
+            patterns=("Qwen3-Embedding-0.6B-Q8_0.gguf",),
+        ),
+        Component(
+            GGUF_REPO,
+            ".",
+            lm_size,
+            lm_label,
+            provides=(lm_file,),
+            patterns=(lm_file,),
+        ),
+        Component(
+            GGUF_REPO,
+            ".",
+            2.4,
+            "Turbo DiT (Q8_0)",
+            provides=("acestep-v15-turbo-Q8_0.gguf",),
+            patterns=("acestep-v15-turbo-Q8_0.gguf",),
+        ),
+        Component(
+            GGUF_REPO,
+            ".",
+            0.32,
+            "VAE (BF16)",
+            provides=("vae-BF16.gguf",),
+            patterns=("vae-BF16.gguf",),
+        ),
+    )
+
+
+ACE_GGUF_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="acestep-gguf-turbo-q8",
+        display_name="ACE-Step 1.5 Turbo GGUF (Q8_0, 1.7B LM)",
+        family="acestep_gguf",
+        engine="acestep_gguf",
+        description=(
+            "The ACE-Step 1.5 turbo song model as GGUF quantised weights: Qwen3 text "
+            "encoder Q8_0, 1.7B planner Q8_0, turbo DiT Q8_0 and a BF16 VAE. Runs on CPU, "
+            "CUDA, Metal or Vulkan through the acestep.cpp GGML runtime instead of PyTorch."
+        ),
+        repo_id=GGUF_REPO,
+        approx_size_gb=5.4,
+        license="MIT",
+        license_url=GGUF_LICENSE_URL,
+        capabilities=GGUF_CAPABILITIES,
+        min_ram_gb=8,
+        min_vram_gb=0,
+        recommended_vram_gb=4,
+        cpu_supported=True,
+        required_package="acestep.cpp (ace-lm + ace-synth)",
+        runtime_modules=(),
+        runtime_binaries=("ace-lm", "ace-synth"),
+        components=_gguf_components(
+            "acestep-5Hz-lm-1.7B-Q8_0.gguf", 1.9, "5Hz planner 1.7B (Q8_0)"
+        ),
+        quality_rank=87,
+        license_note=(
+            "Weights MIT (ACE-Step); acestep.cpp is MIT. Quantisation by the community "
+            "converter - check the GGUF card before redistributing."
+        ),
+        notes=(
+            "Needs a local acestep.cpp build: clone it, run buildcpu.cmd / buildcuda.cmd, "
+            "then set LOCALSONG_ACESTEP_CPP to the checkout folder."
+        ),
+    ),
+    ModelSpec(
+        id="acestep-gguf-turbo-q8-4b",
+        display_name="ACE-Step 1.5 Turbo GGUF (Q8_0, 4B LM)",
+        family="acestep_gguf",
+        engine="acestep_gguf",
+        description=(
+            "As the 1.7B GGUF set but with the 4B planner, which writes stronger lyrics "
+            "and audio codes. Same DiT and VAE, about 2.3 GB more on disk and in RAM."
+        ),
+        repo_id=GGUF_REPO,
+        approx_size_gb=7.7,
+        license="MIT",
+        license_url=GGUF_LICENSE_URL,
+        capabilities=GGUF_CAPABILITIES,
+        min_ram_gb=12,
+        min_vram_gb=0,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        required_package="acestep.cpp (ace-lm + ace-synth)",
+        runtime_modules=(),
+        runtime_binaries=("ace-lm", "ace-synth"),
+        components=_gguf_components(
+            "acestep-5Hz-lm-4B-Q8_0.gguf", 4.2, "5Hz planner 4B (Q8_0)"
+        ),
+        quality_rank=90,
+        license_note=(
+            "Weights MIT (ACE-Step); acestep.cpp is MIT. Quantisation by the community "
+            "converter - check the GGUF card before redistributing."
+        ),
+        notes=(
+            "The 4B planner skips Q4_K_M upstream because it degrades audio codes; Q8_0 "
+            "is the smallest safe quantisation."
+        ),
     ),
 )
 
@@ -616,12 +759,18 @@ MUSICGEN_SPECS: tuple[ModelSpec, ...] = (
     ),
 )
 
-SPECS: tuple[ModelSpec, ...] = (*ACE_SPECS, *HEART_SPECS, *YUE_SPECS, *MUSICGEN_SPECS)
+SPECS: tuple[ModelSpec, ...] = (
+    *ACE_SPECS,
+    *ACE_GGUF_SPECS,
+    *HEART_SPECS,
+    *YUE_SPECS,
+    *MUSICGEN_SPECS,
+)
 
 MODEL_INDEX: dict[str, ModelSpec] = {spec.id: spec for spec in SPECS}
 
 DEFAULT_MODEL_ID = "acestep-v15-turbo"
-QUALITY_RECOMMENDATION_ORDER = ("acestep", "heartmula", "yue", "musicgen")
+QUALITY_RECOMMENDATION_ORDER = ("acestep", "acestep_gguf", "heartmula", "yue", "musicgen")
 
 
 def get_spec(model_id: str) -> ModelSpec:
