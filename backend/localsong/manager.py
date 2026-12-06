@@ -32,6 +32,7 @@ from .engines import BaseEngine, EngineContext, EngineError, create_engine
 from .engines.base import RuntimeMissing
 from .models import InstalledModel
 from .paths import Layout
+from .installer import recipe_for_family
 from .registry import SPECS, ModelSpec, adapter_available, get_spec
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ class ModelManager:
                     "compatibility_reason": reason,
                     "runtime_installed": runtime_ok,
                     "runtime_hint": self.runtime_hint(spec, packages, binaries),
+                    "install_backend": recipe_for_family(spec.family),
                 }
             )
         return rows
@@ -120,10 +122,10 @@ class ModelManager:
         missing = [module for module in spec.runtime_modules if not packages.get(module, False)]
         if not missing:
             return ""
-        family = spec.family
         return (
-            f"Missing: {', '.join(missing)}. "
-            f"Run: python tools/install_backend.py --backend {family}"
+            f"Missing Python package{'s' if len(missing) > 1 else ''}: "
+            f"{', '.join(missing)}. Install the runtime from the card below — "
+            "no terminal needed."
         )
 
     def compatibility(self, spec: ModelSpec, detected=None) -> tuple[str, str]:

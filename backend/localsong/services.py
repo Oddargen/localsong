@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from .cleanup import delete_file
 from .models import Job, Playlist, Track
 from .paths import Layout
 
@@ -115,27 +116,24 @@ def playlist_detail(playlist: Playlist) -> dict[str, Any]:
 
 
 def remove_track_files(track: Track, layout: Layout) -> None:
-    """Delete a track's audio, artwork and waveform without touching others."""
+    """Delete a track's audio, artwork and waveform without touching others.
+
+    A file that is still open (the song is playing, so the audio stream holds a
+    Windows handle) is queued by `cleanup.delete_file` instead of failing the
+    request: the row goes away and the file is retried later.
+    """
     for raw in (track.file_path, track.artwork_path, track.waveform):
         if not raw:
             continue
-        path = Path(raw)
-        try:
-            path.resolve().relative_to(layout.data.resolve())
-        except ValueError:
-            logger.warning("Refusing to delete %s outside the data folder", path)
-            continue
-        path.unlink(missing_ok=True)
+        delete_file(Path(raw), layout)
 
     # Originals are referenced through params_json so we can remove them too.
     try:
         params = json.loads(track.params_json or "{}")
         original = params.get("original")
         if original:
-            path = Path(original)
-            path.resolve().relative_to(layout.data.resolve())
-            path.unlink(missing_ok=True)
-    except (ValueError, TypeError, OSError, json.JSONDecodeError):
+            delete_file(Path(original), layout)
+    except (TypeError, json.JSONDecodeError):
         pass
 
 

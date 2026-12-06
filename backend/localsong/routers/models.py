@@ -88,6 +88,7 @@ def list_models(
                 compatibility_reason=row["compatibility_reason"],
                 runtime_installed=row["runtime_installed"],
                 runtime_hint=row["runtime_hint"],
+                install_backend=row["install_backend"],
             )
         )
     return records

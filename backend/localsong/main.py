@@ -17,8 +17,10 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__, db, hardware
 from .audio import AudioError
 from .config import CONFIG
+from .cleanup import sweep
 from .downloader import DownloadManager
 from .engines.base import EngineError
+from .installer import InstallManager
 from .events import BUS
 from .generation.queue import GenerationQueue
 from .manager import ModelManager
@@ -104,6 +106,9 @@ def create_app(
         app.state.layout = layout
         app.state.manager = ModelManager(layout)
         app.state.downloads = DownloadManager(layout)
+        app.state.installer = InstallManager(layout)
+        # Files that were open when a song was deleted are retried here.
+        sweep(layout)
         _settle_interrupted_downloads(layout)
         app.state.queue = GenerationQueue(
             app.state.manager, layout, workers=CONFIG.max_concurrent_jobs

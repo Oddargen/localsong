@@ -28,3 +28,7 @@ def get_jobs(request: Request) -> GenerationQueue:
 
 def get_downloads(request: Request):
     return request.app.state.downloads
+
+
+def get_installer(request: Request):
+    return request.app.state.installer

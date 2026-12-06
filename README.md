@@ -80,7 +80,12 @@ backend dependencies; installs and builds the interface; writes `.env` with a
 local secret; creates the database and folders; and prints a verification
 report. It **never downloads model weights**.
 
-Then install an AI runtime (one time, needs internet):
+Then install an AI runtime. You do not need a terminal for this: open **Settings →
+Backend packages** and press **Install** next to the runtime you want (the Models
+page offers the same button on any card that says *Runtime not installed*). The
+commands run inside LocalSong's own Python and their output streams into the page.
+
+The command line does exactly the same thing, for unattended setups:
 
 ```bat
 .venv\Scripts\python.exe tools\install_backend.py --check
@@ -320,7 +325,8 @@ engine, and prints the resulting file, duration and stream check.
 | Symptom | Fix |
 | --- | --- |
 | "The interface is not built yet" | `npm --prefix frontend run build` |
-| Model card says *Runtime not installed* | `python tools\install_backend.py --backend <family>` |
+| Model card says *Runtime not installed* | Press **Install runtime** on the card, or **Settings → Backend packages** |
+| Delete says the file is still in use | It is not: a file held open by playback is queued in `data/pending-deletions.json` and removed on the next start or delete |
 | GGUF model says *acestep.cpp is not installed* | Build acestep.cpp and set `LOCALSONG_ACESTEP_CPP` to the checkout or its `build` folder, then restart |
 | "Needs a GPU with N GB VRAM" | Real limit. Use a CPU-capable checkpoint (ACE-Step 2B Turbo, MusicGen Small/Medium) or a smaller model |
 | GPU out of memory | Low memory profile, shorter duration, smaller checkpoint, close other GPU apps |
