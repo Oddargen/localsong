@@ -5,11 +5,10 @@ recipes in `backend/localsong/installer.py`, so the commands exist once.
 
     python tools/install_backend.py --check
     python tools/install_backend.py --backend torch
-    python tools/install_backend.py --backend musicgen
     python tools/install_backend.py --backend acestep
-    python tools/install_backend.py --backend heartmula
-    python tools/install_backend.py --backend yue
-    python tools/install_backend.py --backend llm
+    python tools/install_backend.py --backend acestep_cpp
+    python tools/install_backend.py --backend audiocpp
+    python tools/install_backend.py --backend sa3_cpp
     python tools/install_backend.py --backend all --yes
 """
 
@@ -22,15 +21,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
-from localsong.installer import RECIPES, module_present, plan, run_command  # noqa: E402
+from localsong.installer import (  # noqa: E402
+    RECIPES,
+    Download,
+    InstallUnavailable,
+    download_and_extract,
+    plan,
+    recipe_installed,
+    run_command,
+)
 
 
 def check() -> int:
     print(f"Python {sys.version.split()[0]}\n")
     for recipe in RECIPES.values():
-        states = [module_present(module) for module in recipe.modules]
-        mark = "ok  " if all(states) else "miss"
-        print(f"  [{mark}] {recipe.label:<22} {recipe.description}")
+        mark = "ok  " if recipe_installed(recipe) else "miss"
+        kind = "native" if recipe.native else "python"
+        print(f"  [{mark}] {recipe.label:<34} ({kind}) {recipe.description}")
     return 0
 
 
@@ -57,9 +64,19 @@ def main() -> int:
     ok = True
     for name in targets:
         print(f"\n== {name} ==")
-        for command in plan(name):
-            print(f"  $ {' '.join(command)}")
-            if run_command(command, print) != 0:
+        try:
+            steps = plan(name)
+        except InstallUnavailable as error:
+            print(f"  !! {error}")
+            ok = False
+            continue
+        for step in steps:
+            print(f"  $ {step.describe()}")
+            if isinstance(step, Download):
+                code = download_and_extract(step.url, step.dest, print)
+            else:
+                code = run_command(step.argv, print)
+            if code != 0:
                 ok = False
                 break
 

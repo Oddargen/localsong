@@ -25,7 +25,9 @@ def test_every_spec_is_complete():
             "acestep",
             "acestep_gguf",
             "heartmula",
+            "minimax_gguf",
             "musicgen",
+            "stable_audio_gguf",
             "yue2",
         }
         assert registry.adapter_available(spec) is bool(spec.engine)

@@ -1,0 +1,189 @@
+"""MiniMax Music 3 through GGUF weights and the `audio.cpp` runtime.
+
+The checkpoint is a component package (language model, flow transformer, RVQ
+depth decoder, condition encoder, vocoder, tokenizer and configs). This adapter
+shells out to `audiocpp_cli --task gen --family minimax_music3` and imports the
+WAV it writes, so no Python ML stack is loaded and peak memory stays with the
+C++ runtime.
+
+Command shape, option names and the package layout come from the upstream docs
+(`docs/models/minimax_music3.md`). Without an `audio.cpp` install the engine
+refuses to run and names the installer; it never pretends the checkpoint works.
+"""
+
+from __future__ import annotations
+
+import time
+import uuid
+from pathlib import Path
+
+from .base import (
+    BaseEngine,
+    EngineError,
+    EngineOutput,
+    GenerationRequest,
+    RuntimeMissing,
+)
+from .native import (
+    NativeEngineMixin,
+    device_backend,
+    find_binaries,
+    runtime_env,
+    runtime_label,
+)
+
+# Which quantisation of each component to prefer when several are on disk.
+QUANT_ORDER = ("q8_0", "q4_k", "q4_0", "bf16")
+
+# role -> file-name prefix; the quantisation is appended (``language_model_q8_0``).
+COMPONENTS = {
+    "language_model": "language_model",
+    "transformer": "transformer",
+    "rvq_depth_decoder": "rvq_depth_decoder",
+    "condition_encoder": "condition_encoder",
+    "vocoder": "vocoder",
+}
+
+STEP_PROFILES = {"high": 40, "balanced": 30, "low_memory": 20}
+GUIDANCE_PROFILES = {"high": 2.0, "balanced": 1.7, "low_memory": 1.7}
+
+
+class MiniMaxMusic3Engine(NativeEngineMixin, BaseEngine):
+    family = "minimax_gguf"
+
+    def __init__(self, ctx) -> None:
+        super().__init__(ctx)
+        self.root = Path(ctx.family_root)
+        self.binary: Path | None = None
+        self.components: dict[str, Path] = {}
+
+    # -- runtime -----------------------------------------------------------
+    def runtime_available(self) -> tuple[bool, str]:
+        found = find_binaries(runtime_env(self.family), self.spec.runtime_binaries)
+        missing = [name for name in self.spec.runtime_binaries if name not in found]
+        if missing:
+            return False, (
+                f"audio.cpp is not installed (missing {', '.join(missing)}). Install it "
+                "from Settings → Backend packages, or set LOCALSONG_AUDIOCPP to the "
+                "extracted audio.cpp folder."
+            )
+        return True, ""
+
+    def load(self) -> None:
+        ok, message = self.runtime_available()
+        if not ok:
+            raise RuntimeMissing(message)
+        self.binary = find_binaries(
+            runtime_env(self.family), self.spec.runtime_binaries
+        )[self.spec.runtime_binaries[0]]
+        self.components = self._select_components()
+        missing = [role for role in COMPONENTS if role not in self.components]
+        if missing:
+            raise EngineError(
+                "The MiniMax Music 3 GGUF package is incomplete: missing "
+                + ", ".join(missing)
+                + f". Download the set from the Models page into {self.root}."
+            )
+        config = self.root / "config.json"
+        if not config.is_file():
+            raise EngineError(
+                "The MiniMax Music 3 GGUF package is missing config.json and the tokenizer; "
+                "the runtime cannot load the components without them."
+            )
+        self.progress(None, f"Using {len(self.components)} GGUF components")
+        self._loaded = True
+        self._loaded_at = time.time()
+
+    def unload(self) -> None:
+        self.binary = None
+        self.components = {}
+        self._loaded = False
+
+    def _select_components(self) -> dict[str, Path]:
+        chosen: dict[str, Path] = {}
+        for role, prefix in COMPONENTS.items():
+            candidates = sorted(self.root.glob(f"{prefix}*.gguf"))
+            if not candidates:
+                continue
+            ranked = sorted(candidates, key=lambda path: _rank(path.name))
+            chosen[role] = ranked[0]
+        return chosen
+
+    # -- generation --------------------------------------------------------
+    def generate(self, request: GenerationRequest) -> EngineOutput:
+        if not self._loaded:
+            self.load()
+        self.validate(request)
+        self.check_cancel()
+
+        assert self.binary is not None
+        job_dir = self.ctx.work_dir / f"minimax-{uuid.uuid4().hex[:8]}"
+        job_dir.mkdir(parents=True, exist_ok=True)
+        output = job_dir / "minimax.wav"
+
+        profile = self.ctx.profile if self.ctx.profile in STEP_PROFILES else "balanced"
+        steps = int(request.steps or STEP_PROFILES[profile])
+        guidance = float(
+            request.guidance_scale
+            if request.guidance_scale is not None
+            else GUIDANCE_PROFILES[profile]
+        )
+        lyrics = "" if request.instrumental else self.structured_lyrics(request.lyrics)
+        if not lyrics:
+            lyrics = "[instrumental]"
+        seed = int(request.resolved_seed())
+        duration = max(1.0, float(request.duration or 30.0))
+
+        argv = [
+            str(self.binary),
+            "--task",
+            "gen",
+            "--family",
+            "minimax_music3",
+            "--model",
+            str(self.root),
+            "--backend",
+            device_backend(self.ctx.device),
+            "--text",
+            self.composed_caption(request),
+            "--request-option",
+            f"lyrics={lyrics}",
+            "--request-option",
+            f"duration_sec={duration:.0f}",
+            "--request-option",
+            f"num_inference_steps={steps}",
+            "--request-option",
+            f"guidance_scale={guidance}",
+            "--request-option",
+            f"seed={seed}",
+            "--out",
+            str(output),
+        ]
+        threads = int(self.ctx.options.get("cpu_threads") or 0)
+        if threads > 0:
+            argv.extend(["--threads", str(threads)])
+
+        self.progress(None, "Generating with audio.cpp")
+        self._run(argv, timeout=60 * 45)
+        self.check_cancel()
+
+        if not output.is_file() or output.stat().st_size == 0:
+            raise EngineError(
+                "audiocpp_cli finished without writing audio; check the runtime log for "
+                "a mismatched component quantisation."
+            )
+        self.progress(1.0, "Audio ready")
+        return EngineOutput(
+            audio_paths=[output],
+            sample_rate=44100,
+            seeds=[seed],
+            extra={"engine": "audio.cpp", "components": {k: v.name for k, v in self.components.items()}},
+        )
+
+
+def _rank(name: str) -> tuple[int, str]:
+    lowered = name.lower()
+    for index, quant in enumerate(QUANT_ORDER):
+        if quant in lowered:
+            return index, name
+    return len(QUANT_ORDER), name

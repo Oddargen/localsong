@@ -125,41 +125,61 @@ before a download starts.
 | **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
 | **ACE-Step 1.5 GGUF** | Turbo Q8_0 with the 1.7B or 4B planner — `Serveurperso/ACE-Step-1.5-GGUF` | Same songs as ACE-Step, run by the native acestep.cpp GGML runtime | MIT |
-| **MiniMax Music 3** | Full set (53.4 GB) + Q8_0 GGUF set (11.9 GB) | Songs up to five minutes with vocals, conditioned on lyrics and a style description | MiniMax community licence |
+| **MiniMax Music 3** | Q8_0 GGUF package for audio.cpp (`audio-cpp/MiniMax-Music3-GGUF`, 12.6 GB); full diffusers set (53.4 GB) catalogued | Songs up to five minutes with vocals, conditioned on lyrics and a style description | MiniMax community licence |
 | **ACE-Step v1** | 3.5B (`ACE-Music/ACE-Step-v1-3.5B`, 7.7 GB) | Original ACE-Step text-to-music, lighter than 1.5. No GGUF published | Apache-2.0 |
-| **Stable Audio 3 Small** | Music set (3.3 GB, gated) + Q8_0 GGUF (0.6 GB) | 0.5B music DiT with a T5Gemma text encoder | Stability AI Community Licence |
+| **Stable Audio 3 Small** | GGUF set for sa3.cpp (1.15 GB: DiT, SAME, conditioner, T5Gemma, tokenizer); gated diffusers set (3.3 GB) catalogued | 0.5B music DiT with a T5Gemma text encoder | Stability AI Community Licence |
 
-**Catalogue-only entries.** MiniMax Music 3, ACE-Step v1 and Stable Audio 3 are
-listed with their real repository, size, licence and gating, and their weights can
-be downloaded, paused, verified and deleted like any other model. This build has
-no inference adapter for those three pipelines, so the app labels them *adapter
-not implemented* and refuses generation instead of queueing a job that cannot
-finish. Their GGUF conversions target other runtimes (audio.cpp for MiniMax,
-sa3.cpp for Stable Audio 3), which are not integrated yet either.
+**Catalogue-only entries.** The original diffusers checkpoints — MiniMax Music 3
+(53.4 GB) and Stable Audio 3 Small (3.3 GB, gated) — and ACE-Step v1 are listed
+with their real repository, size, licence and gating, and their weights can be
+downloaded, paused, verified and deleted like any other model. No adapter exists
+for those three weight formats, so the app labels them *adapter not implemented*
+and refuses generation instead of queueing a job that cannot finish. Their GGUF
+conversions **are** runnable (see below); ACE-Step v1 has no GGUF conversion and
+is catalogued only.
 
-### GGUF checkpoints
+### GGUF checkpoints and their runtimes
 
-GGUF is a quantised container format, so a GGUF set needs a runtime that reads it:
-for music that is [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp), a
-C++17/GGML build of ACE-Step 1.5. LocalSong manages those files like any other
-model — download, pause/resume, verify, delete — and runs them without touching
-PyTorch, which keeps peak memory far below the 2B checkpoint.
+GGUF is a quantised container format, so every GGUF set needs a runtime that reads
+it. LocalSong integrates three, and installs them from the app — no terminal,
+no `pip`, no copying build commands out of a README:
 
-1. Build the runtime once (internet, CMake, a C++ compiler):
-   ```
-   git clone --recurse-submodules https://github.com/ServeurpersoCom/acestep.cpp
-   cd acestep.cpp
-   buildcpu.cmd          :: or buildcuda.cmd / buildvulkan.cmd
-   ```
-2. Point the app at it in `.env`: `LOCALSONG_ACESTEP_CPP=D:\tools\acestep.cpp`
-3. Restart, open **Models → ACE-Step 1.5 GGUF** and download the set (5.4 GB for
-   the 1.7B planner, 7.7 GB for 4B).
+| Runtime | Runs | Binaries | Install |
+| --- | --- | --- | --- |
+| [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) | ACE-Step 1.5 GGUF | `ace-lm`, `ace-synth` | source build (CMake + C++17) |
+| [audio.cpp](https://github.com/0xShug0/audio.cpp) | MiniMax Music 3 GGUF | `audiocpp_cli` | upstream prebuilt release |
+| [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp) | Stable Audio 3 GGUF | `sa3-generate` | upstream prebuilt release |
 
-A GGUF set is four files: text encoder, planner LM, DiT and VAE. The app inspects
-their GGUF headers (architecture, tensor count, quantisation), shows what it
-found, and refuses to generate until all four are present and `ace-lm` /
-`ace-synth` are found. Anything already downloaded elsewhere can be dropped into
-`models/acestep-gguf/` or imported from the Models page.
+**Settings → Backend packages → Install** downloads the prebuilt archive (or
+clones and builds with CMake when the project publishes no build for your
+platform) into `third_party/`, streams the log into the page, and reports the real
+exit code. If an archive is unavailable and CMake is missing, the install fails
+with a message that says so instead of appearing to work. `python
+tools/install_backend.py --backend audiocpp` does the same from a terminal.
+
+Each runtime can also be pointed at an existing build:
+
+```
+LOCALSONG_ACESTEP_CPP=D:\tools\acestep.cpp
+LOCALSONG_AUDIOCPP=D:\tools\audio.cpp
+LOCALSONG_SA3_CPP=D:\tools\sa3.cpp
+```
+
+What each set needs on disk:
+
+* **ACE-Step 1.5 GGUF** — text encoder, planner LM, DiT and VAE. The app inspects
+their GGUF headers (architecture, tensor count, quantisation) and refuses to
+generate until all four are present.
+* **MiniMax Music 3 GGUF** — the audio.cpp component package: language model, flow
+transformer, RVQ depth decoder, condition encoder, vocoder, plus `config.json`,
+`config/*.json` and the tokenizer.
+* **Stable Audio 3 GGUF** — five files: DiT, SAME autoencoder, conditioner sidecar,
+T5Gemma text encoder and tokenizer vocabulary.
+
+Anything already downloaded elsewhere can be dropped into the family folder under
+`models/` or imported from the Models page. Without its runtime a GGUF model still
+downloads, verifies and deletes normally, but generation is refused with the name
+of the runtime that is missing — never a job that dies halfway.
 
 ### Honest capability notes
 
