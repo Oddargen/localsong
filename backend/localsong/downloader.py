@@ -107,19 +107,43 @@ def read_manifest(layout: Layout, spec: ModelSpec) -> dict[str, Any]:
         return {}
 
 
+def _is_cache_metadata(relative: str) -> bool:
+    """Hugging Face leaves .cache bookkeeping next to the weights; it is not the model."""
+    return ".cache" in Path(relative).parts
+
+
 def installed_size(layout: Layout, spec: ModelSpec) -> int:
     manifest = read_manifest(layout, spec)
     if manifest:
-        return sum(
-            int(file_entry.get("size", 0))
-            for component in manifest.get("components", [])
-            for file_entry in component.get("files", [])
-        )
+        # Several components can share one folder ("-"), so count every file once.
+        seen: set[tuple[str, str]] = set()
+        total = 0
+        for component in manifest.get("components", []):
+            root = str(component.get("path", ""))
+            for file_entry in component.get("files", []):
+                relative = str(file_entry.get("path", ""))
+                if _is_cache_metadata(relative):
+                    continue
+                key = (root, relative.lower())
+                if key in seen:
+                    continue
+                seen.add(key)
+                total += int(file_entry.get("size", 0))
+        return total
+    seen_paths: set[Path] = set()
     total = 0
     for component in spec.components:
         target = component_target(layout, spec, component)
-        if target and target.exists():
-            total += sum(path.stat().st_size for path in target.rglob("*") if path.is_file())
+        if not target or not target.exists():
+            continue
+        for path in target.rglob("*"):
+            if not path.is_file():
+                continue
+            resolved = path.resolve()
+            if resolved in seen_paths:
+                continue
+            seen_paths.add(resolved)
+            total += path.stat().st_size
     return total
 
 
@@ -393,6 +417,9 @@ class DownloadManager:
 
     def _build_manifest(self, spec: ModelSpec, cancel: threading.Event) -> dict[str, Any]:
         components = []
+        # Components that share a folder must not each claim the same file: the
+        # manifest is what sizes and verification are read from.
+        seen: set[Path] = set()
         for component in spec.components:
             target = component_target(self.layout, spec, component)
             files = []
@@ -400,6 +427,12 @@ class DownloadManager:
                 for file in sorted(target.rglob("*")):
                     if not file.is_file() or file.name.endswith(".incomplete"):
                         continue
+                    if _is_cache_metadata(str(file.relative_to(target))):
+                        continue
+                    resolved = file.resolve()
+                    if resolved in seen:
+                        continue
+                    seen.add(resolved)
                     if cancel.is_set():
                         raise _Paused()
                     files.append(
@@ -416,6 +449,10 @@ class DownloadManager:
                 snapshot = Path(snapshot_download(repo_id=component.repo_id))
                 for file in sorted(snapshot.rglob("*")):
                     if file.is_file() and file.suffix != ".incomplete":
+                        resolved = file.resolve()
+                        if resolved in seen:
+                            continue
+                        seen.add(resolved)
                         files.append(
                             {
                                 "path": str(file.relative_to(snapshot)),
