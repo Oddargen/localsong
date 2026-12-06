@@ -69,7 +69,7 @@ export default function AddToPlaylist({
               key={playlist.id}
               type="button"
               onClick={() => add(playlist.id)}
-              className="flex w-full items-center justify-between rounded-xl border border-white/5 bg-ink-900/60 px-3 py-2.5 text-left text-sm text-haze-200 hover:border-white/15 hover:bg-white/5"
+              className="flex w-full items-center justify-between rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 text-left text-sm text-haze-200 hover:border-ink-600 hover:bg-ink-900"
             >
               <span className="flex items-center gap-2">
                 <ListPlus size={15} className="text-haze-500" />
@@ -82,7 +82,7 @@ export default function AddToPlaylist({
           <p className="py-2 text-sm text-haze-500">No playlists yet. Create one below.</p>
         )}
 
-        <div className="mt-3 flex gap-2 border-t border-white/5 pt-3">
+        <div className="mt-3 flex gap-2 border-t border-ink-700 pt-3">
           <input
             className="input"
             placeholder="New playlist name"

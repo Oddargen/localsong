@@ -130,7 +130,7 @@ export default function PlaylistDetail() {
           ) : (
             <button
               type="button"
-              className="text-left text-2xl font-semibold tracking-tight text-haze-100 hover:text-aurora-200"
+              className="text-left display hover:text-sky"
               onClick={() => setRenaming(true)}
               title="Rename playlist"
             >
@@ -163,9 +163,9 @@ export default function PlaylistDetail() {
       </header>
 
       {tracks.length ? (
-        <div className="panel divide-y divide-white/5 overflow-hidden">
+        <div className="panel divide-y divide-ink-700 overflow-hidden">
           {tracks.map((track, index) => (
-            <div key={track.id} className="flex items-center gap-3 px-3 py-2 hover:bg-white/[0.03]">
+            <div key={track.id} className="flex items-center gap-3 px-3 py-2 hover:bg-ink-950">
               <span className="w-5 text-center font-mono text-[11px] text-haze-600">{index + 1}</span>
               <button
                 type="button"

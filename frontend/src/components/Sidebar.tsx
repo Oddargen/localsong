@@ -20,10 +20,10 @@ import Artwork from './Artwork'
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/create', label: 'Create', icon: Sparkles },
-  { to: '/explore', label: 'Explore local', icon: Compass },
+  { to: '/explore', label: 'Explore', icon: Compass },
   { to: '/library', label: 'Library', icon: FolderOpen },
   { to: '/playlists', label: 'Playlists', icon: ListMusic },
-  { to: '/lyrics', label: 'Lyrics studio', icon: PenLine },
+  { to: '/lyrics', label: 'Lyrics', icon: PenLine },
   { to: '/models', label: 'Models', icon: Cpu },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ]
@@ -52,38 +52,45 @@ function useStatus() {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-2">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-aurora-500 to-glow-500 shadow-glow">
-        <Disc3 size={19} className="text-white" />
-      </span>
-      <div className="leading-tight">
-        <p className="text-[15px] font-semibold tracking-tight text-haze-100">LocalSong</p>
-        <p className="text-[11px] text-haze-500">offline music studio</p>
-      </div>
-    </div>
+    <NavLink to="/" className="flex items-baseline gap-2 px-1">
+      <Disc3 size={18} strokeWidth={1.75} className="translate-y-0.5 text-haze-100" />
+      <span className="font-serif text-[19px] tracking-[-0.02em] text-haze-100">LocalSong</span>
+      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-haze-500">1.0</span>
+    </NavLink>
   )
 }
 
 function NavItems({ compact = false }: { compact?: boolean }) {
   return (
-    <nav className={compact ? 'flex gap-1 overflow-x-auto' : 'flex flex-col gap-0.5'}>
+    <nav className={compact ? 'flex gap-1 overflow-x-auto' : 'flex flex-col'}>
       {NAV.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
           className={({ isActive }) =>
-            `group flex items-center gap-3 rounded-xl text-sm transition-colors ${
-              compact ? 'shrink-0 px-3 py-2' : 'px-3 py-2.5'
+            `group flex items-center gap-2.5 border-b border-ink-700/70 text-[13px] transition-colors ${
+              compact ? 'shrink-0 border-b-0 px-2.5 py-2' : 'px-1 py-[9px]'
             } ${
               isActive
-                ? 'bg-white/10 text-haze-100'
-                : 'text-haze-400 hover:bg-white/5 hover:text-haze-200'
+                ? 'text-haze-100'
+                : 'text-haze-400 hover:text-haze-100'
             }`
           }
         >
-          <Icon size={17} className="shrink-0" />
-          <span className={compact ? 'whitespace-nowrap text-xs' : ''}>{label}</span>
+          {({ isActive }) => (
+            <>
+              <Icon
+                size={15}
+                strokeWidth={isActive ? 2 : 1.6}
+                className={isActive ? 'text-haze-100' : 'text-haze-500 group-hover:text-haze-300'}
+              />
+              <span className={compact ? 'whitespace-nowrap' : ''}>{label}</span>
+              {isActive && !compact ? (
+                <span className="ml-auto h-1 w-1 rounded-full bg-haze-100" aria-hidden="true" />
+              ) : null}
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -97,51 +104,46 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop rail */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col justify-between border-r border-white/5 bg-ink-900/70 px-3 py-5 backdrop-blur-xl lg:flex">
-        <div className="flex flex-col gap-6">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col justify-between border-r border-ink-700 bg-ink-950/70 px-5 py-7 backdrop-blur-sm lg:flex">
+        <div className="flex flex-col gap-9">
           <Brand />
           <NavItems />
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {current ? (
-            <div className="rounded-xl border border-white/5 bg-ink-850/80 p-2.5">
-              <div className="flex items-center gap-2.5">
-                <Artwork src={current.artwork_url} alt={current.title} seed={current.id} size="sm" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-haze-200">{current.title}</p>
-                  <p className="truncate text-[11px] text-haze-500">
-                    {playing ? 'Now playing' : 'Paused'}
-                  </p>
-                </div>
+            <div className="flex items-center gap-2.5 border-t border-ink-700 pt-4">
+              <Artwork src={current.artwork_url} alt={current.title} seed={current.id} size="sm" />
+              <div className="min-w-0">
+                <p className="truncate text-[12px] text-haze-200">{current.title}</p>
+                <p className="eyebrow mt-0.5">{playing ? 'Playing' : 'Paused'}</p>
               </div>
             </div>
           ) : null}
 
-          <div className="rounded-xl border border-white/5 bg-ink-850/60 p-2.5 text-[11px] leading-relaxed text-haze-500">
-            <div className="flex items-center gap-1.5 text-haze-400">
-              <WifiOff size={12} className="text-emerald-400" />
-              {status?.offline ? 'Offline mode' : 'Network allowed'}
-            </div>
-            <p className="mt-1 truncate" title={status?.models_dir}>
-              {status?.device?.toUpperCase() ?? 'CPU'} · v{status?.version ?? '1.0.0'}
+          <div className="space-y-1.5 border-t border-ink-700 pt-4">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-haze-500">
+              <WifiOff size={11} strokeWidth={1.75} className="text-pine" />
+              {status?.offline ? 'Offline' : 'Network on'}
+            </p>
+            <p className="truncate font-mono text-[10px] text-haze-500" title={status?.models_dir}>
+              {(status?.device ?? 'cpu').toUpperCase()} · v{status?.version ?? '1.0.0'}
             </p>
           </div>
         </div>
       </aside>
 
       {/* Mobile header */}
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/5 bg-ink-900/90 px-3 py-2 backdrop-blur-xl lg:hidden">
-        <div className="mb-1 flex items-center justify-between">
+      <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-950/90 px-4 py-3 backdrop-blur-sm lg:hidden">
+        <div className="mb-2 flex items-center justify-between">
           <Brand />
-          <span className="flex items-center gap-1 pr-1 text-[10px] text-haze-500">
-            <WifiOff size={11} className="text-emerald-400" />
+          <span className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-haze-500">
+            <WifiOff size={11} strokeWidth={1.75} className="text-pine" />
             {status?.offline ? 'offline' : 'online'}
           </span>
         </div>
         <NavItems compact />
       </header>
-      <div className="h-[104px] lg:hidden" />
     </>
   )
 }

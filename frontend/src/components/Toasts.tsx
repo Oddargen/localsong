@@ -16,15 +16,15 @@ export default function Toasts() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm shadow-xl backdrop-blur animate-fade-in ${
+            className={`pointer-events-auto flex animate-fade-in items-start gap-2.5 rounded-md border px-3 py-2.5 text-[13px] shadow-soft ${
               toast.kind === 'error'
-                ? 'border-ember-500/40 bg-ember-500/15 text-ember-400'
+                ? 'border-clay-soft bg-clay-soft text-clay'
                 : toast.kind === 'success'
-                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
-                  : 'border-white/10 bg-ink-800/95 text-haze-200'
+                  ? 'border-pine-soft bg-pine-soft text-pine'
+                  : 'border-ink-700 bg-white text-haze-200'
             }`}
           >
-            <Icon size={17} className="mt-0.5 shrink-0" />
+            <Icon size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" />
             <p className="flex-1 leading-snug">{toast.message}</p>
             <button
               type="button"
@@ -32,7 +32,7 @@ export default function Toasts() {
               onClick={() => dismiss(toast.id)}
               className="rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
             >
-              <X size={14} />
+              <X size={13} strokeWidth={1.75} />
             </button>
           </div>
         )

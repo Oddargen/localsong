@@ -45,8 +45,8 @@ export default function Explore() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-haze-100">
-            <Compass size={22} className="text-aurora-300" /> Explore local
+          <h1 className="flex items-center gap-2 display">
+            <Compass size={22} className="text-sky" /> Explore local
           </h1>
           <p className="mt-1 text-sm text-haze-400">
             Everything here was generated on this machine. Filter it like a record collection.

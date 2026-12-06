@@ -2,10 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted look: only system fonts, no network requests. */
+/* Warm paper, ink text, one-pixel rules. No webfonts: everything ships with Windows. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
@@ -16,16 +16,19 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1100px 700px at 12% -10%, rgba(124, 77, 255, 0.16), transparent 60%),
-    radial-gradient(900px 600px at 105% 0%, rgba(34, 211, 238, 0.1), transparent 55%),
-    #07080c;
+  background-color: #f7f6f3;
+  background-image:
+    radial-gradient(900px 520px at 8% -12%, rgba(150, 138, 112, 0.07), transparent 62%),
+    radial-gradient(760px 460px at 104% 2%, rgba(120, 130, 140, 0.06), transparent 58%);
   background-attachment: fixed;
+  color: #111111;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2a3049 transparent;
+  scrollbar-color: #d6d3ca transparent;
 }
 
 *::-webkit-scrollbar {
@@ -34,9 +37,9 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #2a3049;
+  background: #dcd9d0;
   border-radius: 999px;
-  border: 2px solid #07080c;
+  border: 3px solid #f7f6f3;
 }
 
 *::-webkit-scrollbar-track {
@@ -44,74 +47,120 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #a78bfa;
+  outline: 2px solid #111111;
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: #fbf3db;
+  color: #111111;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    color: #111111;
+  }
 }
 
 @layer components {
+  /* Editorial display type: serif, tight tracking. */
+  .display {
+    @apply font-serif text-[2rem] font-normal leading-[1.1] tracking-[-0.02em] text-haze-100 md:text-[2.6rem];
+  }
+
+  .eyebrow {
+    @apply font-mono text-[10px] uppercase tracking-[0.16em] text-haze-500;
+  }
+
   .panel {
-    @apply rounded-xl2 border border-white/5 bg-ink-850/80 shadow-panel backdrop-blur-sm;
+    @apply rounded-xl2 border border-ink-700 bg-white shadow-panel;
   }
 
   .panel-flat {
-    @apply rounded-xl2 border border-white/5 bg-ink-850/60;
+    @apply rounded-xl2 border border-ink-700 bg-white;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium
-      transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-md px-3.5 py-2 text-[13px]
+      font-medium transition-[background-color,border-color,transform,color] duration-150
+      disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-primary {
-    @apply btn bg-gradient-to-r from-aurora-500 to-glow-500 text-white
-      shadow-[0_10px_30px_-12px_rgba(124,77,255,0.9)] hover:brightness-110 active:scale-[0.98];
+    @apply btn bg-haze-100 text-white hover:bg-[#333333] active:scale-[0.98];
   }
 
   .btn-ghost {
-    @apply btn border border-white/10 bg-white/5 text-haze-200 hover:border-white/20 hover:bg-white/10;
+    @apply btn border border-ink-700 bg-white text-haze-200 hover:border-ink-500 hover:bg-ink-900 active:scale-[0.98];
   }
 
   .btn-quiet {
-    @apply btn text-haze-400 hover:bg-white/5 hover:text-haze-100;
+    @apply btn text-haze-400 hover:bg-ink-750 hover:text-haze-100;
   }
 
   .btn-danger {
-    @apply btn border border-ember-500/30 bg-ember-500/10 text-ember-400 hover:bg-ember-500/20;
+    @apply btn border border-clay-soft bg-clay-soft text-clay hover:bg-[#FBE0E1] active:scale-[0.98];
   }
 
   .input {
-    @apply w-full rounded-xl border border-white/10 bg-ink-900/80 px-3 py-2 text-sm text-haze-100
-      placeholder:text-haze-500 focus:border-aurora-400/60 focus:outline-none
-      focus:ring-2 focus:ring-aurora-500/25;
+    @apply w-full rounded-md border border-ink-700 bg-white px-3 py-2 text-[13px] text-haze-100
+      placeholder:text-haze-500 focus:border-haze-300 focus:outline-none;
   }
 
   .label {
-    @apply mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-haze-400;
+    @apply mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-haze-500;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 text-xs
-      text-haze-300 transition-colors hover:border-white/25 hover:text-haze-100;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-700 bg-white px-2.5 py-1
+      text-[11px] text-haze-400 transition-colors hover:border-ink-500 hover:text-haze-100;
   }
 
   .chip-on {
-    @apply border-aurora-400/60 bg-aurora-500/15 text-aurora-300;
+    @apply border-transparent bg-sky-soft text-sky;
+  }
+
+  .tag {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px]
+      uppercase tracking-[0.06em];
   }
 
   .card-hover {
-    @apply transition-all duration-200 hover:-translate-y-0.5 hover:border-white/15;
+    @apply transition-[box-shadow,border-color] duration-200 hover:border-ink-600 hover:shadow-soft;
+  }
+
+  .kbd {
+    @apply inline-flex items-center rounded border border-ink-700 bg-ink-950 px-1.5 py-0.5 font-mono text-[10px] text-haze-400;
+  }
+
+  .rule {
+    @apply border-t border-ink-700;
   }
 
   .skeleton {
-    @apply relative overflow-hidden rounded-lg bg-ink-750;
+    @apply relative overflow-hidden rounded bg-ink-750;
   }
 
   .skeleton::after {
     content: '';
     @apply absolute inset-0 animate-shimmer;
-    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+    background-image: linear-gradient(90deg, transparent, rgba(17, 17, 17, 0.04), transparent);
     background-size: 500px 100%;
+  }
+
+  /* Quiet entrance used by page sections. */
+  .rise {
+    animation: fade-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stagger > * {
+    animation: fade-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--index, 0) * 80ms);
   }
 }
 
@@ -122,5 +171,6 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
   }
 }

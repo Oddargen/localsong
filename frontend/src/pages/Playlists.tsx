@@ -63,7 +63,7 @@ export default function Playlists() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Playlists</h1>
+          <h1 className="display">Playlists</h1>
           <p className="mt-1 text-sm text-haze-400">Order your own records. Stored in the local database.</p>
         </div>
         <button type="button" className="btn-primary text-sm" onClick={() => setCreateOpen(true)}>
@@ -114,7 +114,7 @@ export default function Playlists() {
                 type="button"
                 aria-label={`Delete playlist ${playlist.name}`}
                 onClick={() => setPendingDelete(playlist)}
-                className="absolute right-3 top-3 rounded-full bg-black/50 p-1.5 text-haze-300 opacity-0 transition-opacity hover:text-ember-400 group-hover:opacity-100"
+                className="absolute right-3 top-3 rounded-full bg-black/50 p-1.5 text-haze-300 opacity-0 transition-opacity hover:text-clay group-hover:opacity-100"
               >
                 <Trash2 size={14} />
               </button>

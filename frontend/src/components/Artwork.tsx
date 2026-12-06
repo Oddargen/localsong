@@ -1,12 +1,16 @@
 import { Music2 } from 'lucide-react'
 import { useState } from 'react'
 
-function hueFor(seed: string): number {
+// Placeholder covers stay inside the warm, washed-out palette: a single
+// pastel field per track, chosen deterministically so covers stay stable.
+const TINTS = ['#FDEBEC', '#E1F3FE', '#EDF3EC', '#FBF3DB', '#F1EFE9', '#EDEBE4']
+
+function tintFor(seed: string): string {
   let hash = 0
   for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) % 360
+    hash = (hash * 31 + seed.charCodeAt(index)) % 997
   }
-  return hash
+  return TINTS[hash % TINTS.length]
 }
 
 export default function Artwork({
@@ -23,25 +27,26 @@ export default function Artwork({
   className?: string
 }) {
   const [failed, setFailed] = useState(false)
-  const hue = hueFor(seed)
   const dimensions = {
-    sm: 'h-10 w-10 rounded-lg',
-    md: 'h-14 w-14 rounded-xl',
-    lg: 'h-40 w-full rounded-xl',
-    xl: 'h-56 w-full rounded-xl',
+    sm: 'h-10 w-10 rounded',
+    md: 'h-14 w-14 rounded-md',
+    lg: 'h-40 w-full rounded-md',
+    xl: 'h-56 w-full rounded-md',
   }[size]
 
   if (!src || failed) {
     return (
       <div
-        className={`flex shrink-0 items-center justify-center overflow-hidden ${dimensions} ${className}`}
-        style={{
-          background: `linear-gradient(135deg, hsl(${hue} 72% 26%), hsl(${(hue + 46) % 360} 68% 16%))`,
-        }}
+        className={`flex shrink-0 items-center justify-center overflow-hidden border border-ink-700 ${dimensions} ${className}`}
+        style={{ background: tintFor(seed) }}
         aria-label={alt}
         role="img"
       >
-        <Music2 size={size === 'sm' ? 16 : size === 'md' ? 20 : 28} className="text-white/45" />
+        <Music2
+          size={size === 'sm' ? 14 : size === 'md' ? 18 : 26}
+          strokeWidth={1.25}
+          className="text-haze-500"
+        />
       </div>
     )
   }
@@ -52,7 +57,7 @@ export default function Artwork({
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`shrink-0 object-cover ${dimensions} ${className}`}
+      className={`shrink-0 border border-ink-700 object-cover ${dimensions} ${className}`}
     />
   )
 }

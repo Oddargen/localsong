@@ -329,7 +329,7 @@ export default function Create() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Create</h1>
+          <h1 className="display">Create</h1>
           <p className="mt-1 text-sm text-haze-400">
             One request, real local inference. Nothing leaves this machine.
           </p>
@@ -391,7 +391,7 @@ export default function Create() {
             </div>
 
             {needsSource ? (
-              <div className="mt-4 rounded-xl border border-white/5 bg-ink-900/50 p-3">
+              <div className="mt-4 rounded-xl border border-ink-700 bg-ink-900 p-3">
                 <label className="label" htmlFor="source-track">
                   <FileAudio size={11} /> Source audio
                 </label>
@@ -465,7 +465,7 @@ export default function Create() {
                 ))}
               </div>
               {!can('lyrics') ? (
-                <p className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-300">
+                <p className="mt-2 flex items-start gap-1.5 text-[11px] text-ochre">
                   <Info size={12} className="mt-0.5 shrink-0" />
                   {selected?.spec.display_name ?? 'This model'} generates instrumentals only, so
                   lyrics are disabled. Use ACE-Step or HeartMuLa for sung lyrics.
@@ -612,7 +612,7 @@ export default function Create() {
               />
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-ink-700 pt-4">
               <button
                 type="button"
                 className="btn-primary"
@@ -873,7 +873,7 @@ export default function Create() {
                   {selected.spec.capabilities.slice(0, 10).map((capability) => (
                     <span
                       key={capability}
-                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-haze-400"
+                      className="rounded-full bg-ink-900 px-2 py-0.5 text-[10px] text-haze-400"
                     >
                       {capability.replace(/_/g, ' ')}
                     </span>
@@ -898,12 +898,12 @@ export default function Create() {
                   </dd>
                 </dl>
                 {selected.spec.license_note ? (
-                  <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200/90">
+                  <p className="rounded-lg border border-ochre-soft bg-ochre-soft px-2 py-1.5 text-[10px] leading-relaxed text-ochre/90">
                     {selected.spec.license_note}
                   </p>
                 ) : null}
                 {selected.compatibility !== 'ready' ? (
-                  <p className="flex items-start gap-1.5 rounded-lg border border-ember-500/25 bg-ember-500/5 px-2 py-1.5 text-[11px] leading-relaxed text-ember-400">
+                  <p className="flex items-start gap-1.5 rounded-lg border border-ember-500/25 bg-ember-500/5 px-2 py-1.5 text-[11px] leading-relaxed text-clay">
                     <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                     {selected.compatibility_reason}
                   </p>
