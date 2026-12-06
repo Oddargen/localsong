@@ -73,7 +73,7 @@ export default function Library() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Library</h1>
+          <h1 className="display">Library</h1>
           <p className="mt-1 text-sm text-haze-400">
             {total} {total === 1 ? 'song' : 'songs'} stored on this computer
           </p>
@@ -116,18 +116,18 @@ export default function Library() {
           <option value="duration">Longest</option>
           <option value="plays">Most played</option>
         </select>
-        <div className="flex rounded-full border border-white/10 p-0.5">
+        <div className="flex rounded-full border border-ink-700 p-0.5">
           <IconButton
             label="Grid view"
             onClick={() => setView('grid')}
-            className={view === 'grid' ? 'bg-white/10 text-haze-100' : ''}
+            className={view === 'grid' ? 'bg-ink-750 text-haze-100' : ''}
           >
             <LayoutGrid size={15} />
           </IconButton>
           <IconButton
             label="List view"
             onClick={() => setView('list')}
-            className={view === 'list' ? 'bg-white/10 text-haze-100' : ''}
+            className={view === 'list' ? 'bg-ink-750 text-haze-100' : ''}
           >
             <List size={15} />
           </IconButton>
@@ -186,7 +186,7 @@ export default function Library() {
           ))}
         </div>
       ) : (
-        <div className="panel divide-y divide-white/5 overflow-hidden">
+        <div className="panel divide-y divide-ink-700 overflow-hidden">
           <div className="grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-2 text-[10px] uppercase tracking-wider text-haze-600 md:grid-cols-[auto_1fr_120px_90px_110px_auto]">
             <span>#</span>
             <span>Title</span>
@@ -198,7 +198,7 @@ export default function Library() {
           {items.map((track, index) => (
             <div
               key={track.id}
-              className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2 hover:bg-white/[0.03] md:grid-cols-[auto_1fr_120px_90px_110px_auto]"
+              className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2 hover:bg-ink-950 md:grid-cols-[auto_1fr_120px_90px_110px_auto]"
             >
               <span className="w-5 text-center font-mono text-[11px] text-haze-600">{index + 1}</span>
               <div className="flex min-w-0 items-center gap-3">
@@ -235,7 +235,7 @@ export default function Library() {
                 <IconButton
                   label={track.favorite ? 'Unfavourite' : 'Favourite'}
                   onClick={() => toggleFavorite(track.id, track.favorite)}
-                  className={track.favorite ? 'text-ember-400' : ''}
+                  className={track.favorite ? 'text-clay' : ''}
                 >
                   <Heart size={14} fill={track.favorite ? 'currentColor' : 'none'} />
                 </IconButton>
@@ -244,7 +244,7 @@ export default function Library() {
                   download
                   aria-label={`Download ${track.title}`}
                   title={`Download · ${formatBytes(track.file_size)}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-haze-500 hover:bg-white/10 hover:text-haze-100"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-haze-500 hover:bg-ink-750 hover:text-haze-100"
                 >
                   <Download size={14} />
                 </a>

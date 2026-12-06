@@ -30,12 +30,12 @@ import { useToast } from '../lib/toast'
 import type { DownloadTask, HardwareInfo, ModelRecord, QualityProfile } from '../lib/types'
 
 const COMPAT_STYLES: Record<string, string> = {
-  ready: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
-  gpu_required: 'bg-ember-500/10 text-ember-400 border-ember-500/20',
-  vram_low: 'bg-amber-400/10 text-amber-300 border-amber-400/20',
-  ram_low: 'bg-amber-400/10 text-amber-300 border-amber-400/20',
+  ready: 'bg-pine-soft text-pine border-emerald-500/20',
+  gpu_required: 'bg-clay-soft text-clay border-ember-500/20',
+  vram_low: 'bg-ochre-soft text-ochre border-ochre-soft',
+  ram_low: 'bg-ochre-soft text-ochre border-ochre-soft',
   runtime_missing: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
-  unknown: 'bg-white/5 text-haze-400 border-white/10',
+  unknown: 'bg-ink-900 text-haze-400 border-ink-700',
 }
 
 const COMPAT_LABELS: Record<string, string> = {
@@ -175,7 +175,7 @@ export default function Models() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Models</h1>
+          <h1 className="display">Models</h1>
           <p className="mt-1 text-sm text-haze-400">
             Real open-weight checkpoints. Nothing is downloaded until you confirm the size.
           </p>
@@ -211,7 +211,7 @@ export default function Models() {
       {/* Storage + hardware strip */}
       <div className="grid gap-3 md:grid-cols-3">
         <div className="panel-flat flex items-center gap-3 px-4 py-3">
-          <HardDrive size={18} className="text-aurora-300" />
+          <HardDrive size={18} className="text-sky" />
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-wider text-haze-600">Model folder</p>
             <p className="truncate text-xs text-haze-300" title={String(storage?.models_dir ?? '')}>
@@ -227,7 +227,7 @@ export default function Models() {
           </div>
         </div>
         <div className="panel-flat flex items-center gap-3 px-4 py-3">
-          <ShieldCheck size={18} className="text-emerald-400" />
+          <ShieldCheck size={18} className="text-pine" />
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-wider text-haze-600">Acceleration</p>
             <p className="truncate text-xs text-haze-300">
@@ -276,9 +276,9 @@ export default function Models() {
                       </IconButton>
                     </div>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-750">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-aurora-400 to-glow-400 transition-[width] duration-700"
+                      className="h-full rounded-full bg-haze-100 transition-[width] duration-700"
                       style={{ width: `${Math.max(1, task.percent)}%` }}
                     />
                   </div>
@@ -379,7 +379,7 @@ export default function Models() {
                 className={`text-right ${
                   freeGb >= pendingDownload.spec.approx_size_gb
                     ? 'text-haze-200'
-                    : 'text-ember-400'
+                    : 'text-clay'
                 }`}
               >
                 {freeGb} GB
@@ -409,13 +409,13 @@ export default function Models() {
             </div>
 
             {pendingDownload.spec.license_note ? (
-              <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              <p className="rounded-lg border border-ochre-soft bg-ochre-soft px-3 py-2 text-[11px] leading-relaxed text-ochre/90">
                 {pendingDownload.spec.license_note}
               </p>
             ) : null}
 
             {pendingDownload.compatibility !== 'ready' ? (
-              <p className="flex items-start gap-1.5 rounded-lg border border-ember-500/25 bg-ember-500/5 px-3 py-2 text-[11px] leading-relaxed text-ember-400">
+              <p className="flex items-start gap-1.5 rounded-lg border border-ember-500/25 bg-ember-500/5 px-3 py-2 text-[11px] leading-relaxed text-clay">
                 <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                 {pendingDownload.compatibility_reason} You can still download it for later or for
                 another machine.
@@ -479,13 +479,13 @@ export default function Models() {
               placeholder="D:\\LocalSong\\downloads\\ace-step"
             />
           </div>
-          <div className="rounded-xl border border-white/5 bg-ink-900/60 p-2">
+          <div className="rounded-xl border border-ink-700 bg-ink-900 p-2">
             <div className="mb-1 flex items-center justify-between px-1">
               <span className="truncate text-[11px] text-haze-500">{browsePath || 'Drives'}</span>
               {browsePath ? (
                 <button
                   type="button"
-                  className="text-[11px] text-aurora-300"
+                  className="text-[11px] text-sky"
                   onClick={() => void browse(browsePath.replace(/[\\/][^\\/]+$/, ''))}
                 >
                   Up
@@ -501,7 +501,7 @@ export default function Models() {
                     setImportPath(folder.path)
                     void browse(folder.path)
                   }}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs text-haze-300 hover:bg-white/5"
+                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs text-haze-300 hover:bg-ink-900"
                 >
                   <span className="truncate">{folder.name}</span>
                   {folder.free_gb ? (
@@ -552,7 +552,7 @@ function ModelCard({
     <article className="panel flex flex-col p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-haze-100">
+          <h3 className="truncate text-sm text-haze-100">
             {record.spec.display_name}
           </h3>
           <p className="mt-0.5 text-[11px] text-haze-500">
@@ -564,7 +564,7 @@ function ModelCard({
             {COMPAT_LABELS[record.compatibility] ?? record.compatibility}
           </span>
           {record.loaded ? (
-            <span className="flex items-center gap-1 rounded-full bg-aurora-500/15 px-2 py-0.5 text-[10px] text-aurora-300">
+            <span className="flex items-center gap-1 rounded-full bg-sky-soft px-2 py-0.5 text-[10px] text-sky">
               <Loader2 size={9} className="animate-spin" /> in memory
             </span>
           ) : null}
@@ -576,18 +576,18 @@ function ModelCard({
       </p>
 
       <div className="mt-2 flex flex-wrap gap-1">
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-haze-400">
+        <span className="rounded-full bg-ink-900 px-2 py-0.5 text-[10px] text-haze-400">
           {record.installed ? formatBytes(record.size_bytes) : `~${record.spec.approx_size_gb} GB`}
         </span>
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-haze-400">
+        <span className="rounded-full bg-ink-900 px-2 py-0.5 text-[10px] text-haze-400">
           {record.spec.min_vram_gb} GB VRAM
         </span>
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-haze-400">
+        <span className="rounded-full bg-ink-900 px-2 py-0.5 text-[10px] text-haze-400">
           {record.spec.cpu_supported ? 'CPU ok' : 'GPU only'}
         </span>
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] ${
-            nonCommercial ? 'bg-amber-400/10 text-amber-300' : 'bg-white/5 text-haze-400'
+            nonCommercial ? 'bg-ochre-soft text-ochre' : 'bg-ink-900 text-haze-400'
           }`}
           title={record.spec.license_note || record.spec.license}
         >
@@ -604,7 +604,7 @@ function ModelCard({
         </p>
       ) : null}
       {record.spec.license_note ? (
-        <p className="mt-2 text-[10px] leading-relaxed text-amber-200/70">{record.spec.license_note}</p>
+        <p className="mt-2 text-[10px] leading-relaxed text-ochre/70">{record.spec.license_note}</p>
       ) : null}
 
       <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
@@ -630,7 +630,7 @@ function ModelCard({
             </button>
             <button
               type="button"
-              className="btn-quiet ml-auto text-xs text-ember-400/80 hover:text-ember-400"
+              className="btn-quiet ml-auto text-xs text-clay/80 hover:text-clay"
               onClick={onDelete}
               disabled={busy || record.loaded}
               title={record.loaded ? 'Unload before deleting' : 'Delete checkpoint files'}

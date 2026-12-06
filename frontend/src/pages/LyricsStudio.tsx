@@ -180,7 +180,7 @@ export default function LyricsStudio() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Lyrics studio</h1>
+          <h1 className="display">Lyrics studio</h1>
           <p className="mt-1 text-sm text-haze-400">
             Write with section tags the models understand. Works with no LLM installed.
           </p>
@@ -205,7 +205,7 @@ export default function LyricsStudio() {
                   type="button"
                   onClick={() => openDocument(document)}
                   className={`mb-0.5 flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${
-                    current?.id === document.id ? 'bg-white/10' : 'hover:bg-white/5'
+                    current?.id === document.id ? 'bg-ink-750' : 'hover:bg-ink-900'
                   }`}
                 >
                   <div className="min-w-0">
@@ -226,7 +226,7 @@ export default function LyricsStudio() {
                         setPendingDelete(document)
                       }
                     }}
-                    className="rounded p-1 text-haze-600 hover:text-ember-400"
+                    className="rounded p-1 text-haze-600 hover:text-clay"
                   >
                     <Trash2 size={12} />
                   </span>
@@ -244,7 +244,7 @@ export default function LyricsStudio() {
               <Wand2 size={12} /> Local lyric generation
             </p>
             {llm?.ready ? (
-              <p className="text-emerald-300/90">Ready · {llm.model_path.split(/[\\/]/).pop()}</p>
+              <p className="text-pine/90">Ready · {llm.model_path.split(/[\\/]/).pop()}</p>
             ) : (
               <p>{llm?.message ?? 'Checking…'}</p>
             )}
@@ -390,7 +390,7 @@ export default function LyricsStudio() {
                         type="checkbox"
                         checked={explicit}
                         onChange={(event) => setExplicit(event.target.checked)}
-                        className="h-4 w-4 rounded border-white/20 bg-ink-900 accent-aurora-500"
+                        className="h-4 w-4 rounded border-ink-600 bg-ink-900 accent-aurora-500"
                       />
                       Allow explicit language
                     </label>

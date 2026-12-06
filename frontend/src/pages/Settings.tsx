@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Modal, SectionHeading, Spinner, Toggle } from '../components/primitives'
+import StorageCleanup from '../components/StorageCleanup'
 import { api } from '../lib/api'
 import { formatBytes } from '../lib/format'
 import { useToast } from '../lib/toast'
@@ -93,7 +94,7 @@ export default function Settings() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-haze-100">Settings</h1>
+          <h1 className="display">Settings</h1>
           <p className="mt-1 text-sm text-haze-400">
             Everything is stored on this computer. No account, no telemetry.
           </p>
@@ -124,7 +125,7 @@ export default function Settings() {
               <span className="label">
                 <HardDrive size={11} /> Data folder
               </span>
-              <p className="truncate rounded-lg border border-white/5 bg-ink-900/60 px-3 py-2 font-mono text-[11px] text-haze-400">
+              <p className="truncate rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 font-mono text-[11px] text-haze-400">
                 {settings.values.data_dir as string}
               </p>
               <p className="mt-1 text-[10px] text-haze-500">
@@ -157,11 +158,12 @@ export default function Settings() {
                 Existing models are not moved automatically when this changes.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 text-[11px] text-haze-500">
+            <div className="flex flex-wrap gap-3 font-mono text-[10px] uppercase tracking-[0.06em] text-haze-500">
               <span>Free: {String(storage?.free_gb ?? '—')} GB</span>
               <span>Models: {formatBytes(Number(storage?.models_bytes ?? 0))}</span>
               <span>Music: {formatBytes(Number(storage?.music_bytes ?? 0))}</span>
             </div>
+            <StorageCleanup onCleared={load} />
           </div>
         </section>
 
@@ -294,13 +296,13 @@ export default function Settings() {
           <SectionHeading title="Offline & privacy" subtitle="The network is only used for downloads." />
           <div className="space-y-2 text-xs text-haze-400">
             <p className="flex items-start gap-2">
-              <WifiOff size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+              <WifiOff size={14} className="mt-0.5 shrink-0 text-pine" />
               {settings.env.offline
                 ? 'Offline enforcement is on: Hugging Face and Transformers are locked to local files, and inference cannot reach the internet.'
                 : 'Offline enforcement is off (LOCALSONG_OFFLINE=0). Model loading may contact the network.'}
             </p>
             <p className="flex items-start gap-2">
-              <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+              <ShieldCheck size={14} className="mt-0.5 shrink-0 text-pine" />
               Prompts, lyrics and audio never leave this computer. There is no analytics or
               telemetry.
             </p>
@@ -396,11 +398,11 @@ export default function Settings() {
               <dd className="flex items-center justify-end gap-1 text-haze-200">
                 {hardware.torch_installed ? (
                   <>
-                    <CheckCircle2 size={11} className="text-emerald-400" /> {hardware.torch_version}
+                    <CheckCircle2 size={11} className="text-pine" /> {hardware.torch_version}
                   </>
                 ) : (
                   <>
-                    <XCircle size={11} className="text-ember-400" /> not installed
+                    <XCircle size={11} className="text-clay" /> not installed
                   </>
                 )}
               </dd>
@@ -408,11 +410,11 @@ export default function Settings() {
               <dd className="flex items-center justify-end gap-1 text-haze-200">
                 {hardware.ffmpeg_available ? (
                   <>
-                    <CheckCircle2 size={11} className="text-emerald-400" /> available
+                    <CheckCircle2 size={11} className="text-pine" /> available
                   </>
                 ) : (
                   <>
-                    <XCircle size={11} className="text-ember-400" /> missing
+                    <XCircle size={11} className="text-clay" /> missing
                   </>
                 )}
               </dd>
@@ -437,13 +439,13 @@ export default function Settings() {
           {Object.entries(settings.env.packages).map(([name, present]) => (
             <div
               key={name}
-              className="flex items-center justify-between rounded-lg border border-white/5 bg-ink-900/50 px-2.5 py-1.5 text-[11px]"
+              className="flex items-center justify-between rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-[11px]"
             >
               <span className="flex items-center gap-1.5 text-haze-300">
                 <Cpu size={11} /> {name}
               </span>
               {present ? (
-                <CheckCircle2 size={12} className="text-emerald-400" />
+                <CheckCircle2 size={12} className="text-pine" />
               ) : (
                 <XCircle size={12} className="text-haze-600" />
               )}
@@ -452,7 +454,7 @@ export default function Settings() {
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-haze-500">
           Install a backend with{' '}
-          <code className="rounded bg-white/5 px-1 py-0.5 font-mono">
+          <code className="rounded bg-ink-900 px-1 py-0.5 font-mono">
             python tools/install_backend.py --backend acestep
           </code>{' '}
           (needs internet once). LocalSong is version {settings.env.offline ? 'offline-first' : 'network-enabled'}.
@@ -483,19 +485,19 @@ export default function Settings() {
           {browsePath ? (
             <button
               type="button"
-              className="text-[11px] text-aurora-300"
+              className="text-[11px] text-sky"
               onClick={() => void browse(browsePath.replace(/[\\/][^\\/]+$/, ''))}
             >
               ↑ Up one level
             </button>
           ) : null}
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-white/5">
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-ink-700">
             {folders.map((folder) => (
               <button
                 key={folder.path}
                 type="button"
                 onClick={() => void browse(folder.path)}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-haze-300 hover:bg-white/5"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-haze-300 hover:bg-ink-900"
               >
                 <span className="truncate">{folder.name}</span>
                 {folder.free_gb ? (

@@ -11,13 +11,20 @@ import Models from './pages/Models'
 import PlaylistDetail from './pages/PlaylistDetail'
 import Playlists from './pages/Playlists'
 import Settings from './pages/Settings'
+import { usePlayer } from './lib/player'
 
 export default function App() {
+  const { current } = usePlayer()
+
   return (
-    <div className="flex h-full min-h-screen">
+    <div className="min-h-screen">
       <Sidebar />
-      <main className="relative flex-1 overflow-y-auto pb-32 lg:pl-[248px]">
-        <div className="mx-auto w-full max-w-[1280px] px-5 py-6 md:px-8 md:py-8">
+      <main
+        className={`overflow-y-auto transition-[padding] duration-200 lg:pl-[236px] ${
+          current ? 'pb-44' : 'pb-20'
+        }`}
+      >
+        <div className="mx-auto w-full max-w-[1180px] px-5 py-8 md:px-10 md:py-12">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/create" element={<Create />} />

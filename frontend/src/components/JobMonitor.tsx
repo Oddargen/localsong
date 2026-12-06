@@ -66,47 +66,50 @@ export default function JobMonitor({
 
   return (
     <div
-      className={`panel-flat flex items-start gap-3 px-3.5 py-3 ${compact ? '' : 'animate-fade-in'}`}
+      className={`flex items-start gap-3 rounded-md border border-ink-700 bg-white px-4 py-3 ${
+        compact ? '' : 'animate-fade-in'
+      }`}
       role="status"
     >
       <StatusIcon
-        size={18}
+        size={16}
+        strokeWidth={1.75}
         className={`mt-0.5 shrink-0 ${
           job.status === 'completed'
-            ? 'text-emerald-400'
+            ? 'text-pine'
             : job.status === 'failed'
-              ? 'text-ember-400'
+              ? 'text-clay'
               : job.status === 'cancelled'
                 ? 'text-haze-500'
-                : 'animate-spin text-aurora-300'
+                : 'animate-spin text-haze-300'
         }`}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="truncate text-sm font-medium text-haze-100">
+          <p className="truncate text-[13px] text-haze-100">
             {LABELS[job.status] ?? job.status}
-            <span className="ml-1.5 font-normal text-haze-500">{job.stage}</span>
+            <span className="ml-1.5 text-[12px] text-haze-500">{job.stage}</span>
           </p>
           {active && !indeterminate ? (
-            <span className="shrink-0 font-mono text-[11px] text-haze-400">{percent}%</span>
+            <span className="shrink-0 font-mono text-[10px] text-haze-400">{percent}%</span>
           ) : null}
         </div>
 
-        <p className="mt-0.5 truncate text-[11px] text-haze-500">
+        <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.06em] text-haze-500">
           {job.model_id} · {job.mode}
           {job.prompt ? ` · ${job.prompt.slice(0, 60)}` : ''}
         </p>
 
         {active ? (
           <div
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/8"
+            className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-ink-700"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={indeterminate ? undefined : percent}
           >
             <div
-              className={`h-full rounded-full bg-gradient-to-r from-aurora-400 to-glow-400 ${
+              className={`h-full rounded-full bg-haze-100 ${
                 indeterminate ? 'w-1/3 animate-pulse-soft' : 'transition-[width] duration-500'
               }`}
               style={indeterminate ? undefined : { width: `${Math.max(2, percent)}%` }}
@@ -115,8 +118,8 @@ export default function JobMonitor({
         ) : null}
 
         {job.error ? (
-          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-ember-400">
-            <AlertCircle size={12} className="mt-0.5 shrink-0" />
+          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-clay">
+            <AlertCircle size={12} strokeWidth={1.75} className="mt-0.5 shrink-0" />
             {job.error}
           </p>
         ) : null}
@@ -127,7 +130,7 @@ export default function JobMonitor({
           <button
             type="button"
             onClick={cancel}
-            className="rounded-lg px-2 py-1 text-[11px] text-haze-400 hover:bg-white/5 hover:text-ember-400"
+            className="rounded px-2 py-1 text-[11px] text-haze-400 hover:bg-ink-750 hover:text-clay"
           >
             Cancel
           </button>
@@ -136,9 +139,9 @@ export default function JobMonitor({
             type="button"
             aria-label="Dismiss"
             onClick={() => onDismiss(job.id)}
-            className="rounded-lg p-1 text-haze-500 hover:text-haze-200"
+            className="rounded p-1 text-haze-500 hover:text-haze-200"
           >
-            <X size={14} />
+            <X size={13} strokeWidth={1.75} />
           </button>
         ) : null}
       </div>

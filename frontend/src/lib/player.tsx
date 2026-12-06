@@ -40,6 +40,7 @@ interface PlayerContextValue {
   toggleShuffle: () => void
   removeFromQueue: (trackId: string) => void
   replaceTrack: (track: Track) => void
+  close: () => void
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null)
@@ -262,6 +263,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  /** Stops playback and empties the bar. The audio file itself is untouched. */
+  const close = useCallback(() => {
+    const audio = audioRef.current
+    if (audio) {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    setQueue([])
+    setIndex(0)
+    setPlaying(false)
+    setCurrentTime(0)
+    setDuration(0)
+    setPeaks([])
+    setError(null)
+    reported.current = null
+    document.title = 'LocalSong'
+  }, [])
+
   const value = useMemo<PlayerContextValue>(
     () => ({
       current,
@@ -291,6 +311,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       toggleShuffle,
       removeFromQueue,
       replaceTrack,
+      close,
     }),
     [
       current,
@@ -317,6 +338,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       toggleShuffle,
       removeFromQueue,
       replaceTrack,
+      close,
     ],
   )
 

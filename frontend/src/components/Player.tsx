@@ -1,7 +1,6 @@
 import {
   Download,
   Heart,
-  Music2,
   Pause,
   Play,
   Repeat,
@@ -12,6 +11,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
@@ -48,14 +48,14 @@ export default function Player() {
   const VolumeIcon = player.muted || player.volume === 0 ? VolumeX : player.volume < 0.5 ? Volume1 : Volume2
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-3 py-2.5 md:flex-row md:items-center md:gap-5 md:px-5">
+    <div className="fixed inset-x-0 bottom-0 z-40 animate-fade-in border-t border-ink-700 bg-white/95 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:gap-6 md:px-6">
         {/* Track */}
-        <div className="flex min-w-0 items-center gap-3 md:w-[290px]">
+        <div className="flex min-w-0 items-center gap-3 md:w-[280px]">
           <Artwork src={current.artwork_url} alt={current.title} seed={current.id} size="sm" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-haze-100">{current.title}</p>
-            <p className="truncate text-[11px] text-haze-500">
+            <p className="truncate text-[13px] text-haze-100">{current.title}</p>
+            <p className="truncate font-mono text-[10px] uppercase tracking-[0.08em] text-haze-500">
               {current.engine} · {player.index + 1}/{queue.length}
             </p>
           </div>
@@ -64,66 +64,66 @@ export default function Player() {
             aria-label={favorite ? 'Remove from favourites' : 'Add to favourites'}
             aria-pressed={favorite}
             onClick={toggleFavorite}
-            className={`hidden rounded-full p-1.5 transition-colors sm:block ${
-              favorite ? 'text-ember-400' : 'text-haze-500 hover:text-haze-200'
+            className={`hidden rounded p-1.5 transition-colors sm:block ${
+              favorite ? 'text-clay' : 'text-haze-500 hover:text-haze-200'
             }`}
           >
-            <Heart size={16} fill={favorite ? 'currentColor' : 'none'} />
+            <Heart size={15} strokeWidth={1.75} fill={favorite ? 'currentColor' : 'none'} />
           </button>
         </div>
 
         {/* Transport */}
-        <div className="flex flex-1 flex-col items-center gap-1">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-1 flex-col items-center gap-1.5">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               aria-label="Shuffle queue"
               aria-pressed={player.shuffle}
               onClick={player.toggleShuffle}
-              className={`rounded-full p-2 transition-colors ${
-                player.shuffle ? 'text-aurora-300' : 'text-haze-500 hover:text-haze-200'
+              className={`rounded p-2 transition-colors ${
+                player.shuffle ? 'text-haze-100' : 'text-haze-500 hover:text-haze-200'
               }`}
             >
-              <Shuffle size={15} />
+              <Shuffle size={14} strokeWidth={1.75} />
             </button>
             <button
               type="button"
               aria-label="Previous track"
               onClick={player.previous}
-              className="rounded-full p-2 text-haze-300 transition-colors hover:text-haze-100"
+              className="rounded p-2 text-haze-300 transition-colors hover:bg-ink-750 hover:text-haze-100"
             >
-              <SkipBack size={18} />
+              <SkipBack size={17} strokeWidth={1.75} />
             </button>
             <button
               type="button"
               aria-label={playing ? 'Pause' : 'Play'}
               onClick={player.toggle}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-aurora-500 to-glow-500 text-white shadow-glow transition-transform hover:scale-105 active:scale-95"
+              className="mx-1 flex h-9 w-9 items-center justify-center rounded-md bg-haze-100 text-white transition-transform hover:bg-[#333333] active:scale-95"
             >
-              {playing ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
+              {playing ? <Pause size={16} /> : <Play size={16} className="ml-0.5" />}
             </button>
             <button
               type="button"
               aria-label="Next track"
               onClick={player.next}
-              className="rounded-full p-2 text-haze-300 transition-colors hover:text-haze-100"
+              className="rounded p-2 text-haze-300 transition-colors hover:bg-ink-750 hover:text-haze-100"
             >
-              <SkipForward size={18} />
+              <SkipForward size={17} strokeWidth={1.75} />
             </button>
             <button
               type="button"
               aria-label={`Repeat: ${player.repeat}`}
               onClick={player.cycleRepeat}
-              className={`rounded-full p-2 transition-colors ${
-                player.repeat === 'off' ? 'text-haze-500 hover:text-haze-200' : 'text-aurora-300'
+              className={`rounded p-2 transition-colors ${
+                player.repeat === 'off' ? 'text-haze-500 hover:text-haze-200' : 'text-haze-100'
               }`}
             >
-              {player.repeat === 'one' ? <Repeat1 size={15} /> : <Repeat size={15} />}
+              {player.repeat === 'one' ? <Repeat1 size={14} strokeWidth={1.75} /> : <Repeat size={14} strokeWidth={1.75} />}
             </button>
           </div>
 
           <div className="flex w-full items-center gap-2">
-            <span className="w-10 text-right font-mono text-[11px] text-haze-500">
+            <span className="w-9 text-right font-mono text-[10px] text-haze-500">
               {formatTime(currentTime)}
             </span>
             <Waveform
@@ -131,25 +131,23 @@ export default function Player() {
               progress={currentTime}
               duration={duration}
               onSeek={player.seek}
-              height={26}
+              height={24}
               compact
             />
-            <span className="w-10 font-mono text-[11px] text-haze-500">
-              {formatTime(duration)}
-            </span>
+            <span className="w-9 font-mono text-[10px] text-haze-500">{formatTime(duration)}</span>
           </div>
         </div>
 
         {/* Right controls */}
-        <div className="flex items-center justify-end gap-2 md:w-[250px]">
+        <div className="flex items-center justify-end gap-1.5 md:w-[250px]">
           <div className="hidden items-center gap-1.5 sm:flex">
             <button
               type="button"
               aria-label={player.muted ? 'Unmute' : 'Mute'}
               onClick={player.toggleMute}
-              className="rounded-full p-1.5 text-haze-400 hover:text-haze-100"
+              className="rounded p-1.5 text-haze-400 hover:text-haze-100"
             >
-              <VolumeIcon size={16} />
+              <VolumeIcon size={15} strokeWidth={1.75} />
             </button>
             <input
               type="range"
@@ -159,7 +157,7 @@ export default function Player() {
               value={player.muted ? 0 : player.volume}
               aria-label="Volume"
               onChange={(event) => player.setVolume(Number(event.target.value))}
-              className="h-1 w-20 cursor-pointer appearance-none rounded-full bg-white/15 accent-aurora-400"
+              className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-ink-600 accent-haze-100"
             />
           </div>
 
@@ -170,7 +168,7 @@ export default function Player() {
             id="playback-speed"
             value={player.rate}
             onChange={(event) => player.setRate(Number(event.target.value))}
-            className="rounded-lg border border-white/10 bg-ink-850 px-1.5 py-1 text-[11px] text-haze-300"
+            className="rounded border border-ink-700 bg-white px-1 py-0.5 font-mono text-[10px] text-haze-400"
           >
             {SPEEDS.map((speed) => (
               <option key={speed} value={speed}>
@@ -184,19 +182,24 @@ export default function Player() {
             download
             aria-label="Download track"
             title="Download track"
-            className="rounded-full p-1.5 text-haze-400 transition-colors hover:text-haze-100"
+            className="rounded p-1.5 text-haze-400 transition-colors hover:text-haze-100"
           >
-            <Download size={16} />
+            <Download size={15} strokeWidth={1.75} />
           </a>
-          {current.instrumental ? (
-            <span className="hidden items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-haze-400 md:flex">
-              <Music2 size={10} /> instrumental
-            </span>
-          ) : null}
+
+          <button
+            type="button"
+            onClick={player.close}
+            aria-label="Close player"
+            title="Close player"
+            className="ml-0.5 rounded p-1.5 text-haze-400 transition-colors hover:bg-ink-750 hover:text-haze-100"
+          >
+            <X size={16} strokeWidth={1.75} />
+          </button>
         </div>
       </div>
       {player.error ? (
-        <p className="px-4 pb-1 text-center text-[11px] text-ember-400">{player.error}</p>
+        <p className="bg-clay-soft px-4 py-1 text-center text-[11px] text-clay">{player.error}</p>
       ) : null}
     </div>
   )

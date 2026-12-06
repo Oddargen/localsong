@@ -66,7 +66,7 @@ export default function Waveform({
           <span
             key={index}
             className={`flex-1 rounded-full transition-colors ${
-              played ? 'bg-aurora-300' : 'bg-white/15 group-hover:bg-white/25'
+              played ? 'bg-haze-100' : 'bg-ink-500 group-hover:bg-ink-600'
             }`}
             style={{ height: `${Math.max(8, value * 100)}%`, minWidth: compact ? 1 : 2 }}
           />
