@@ -36,7 +36,10 @@ logger = logging.getLogger(__name__)
 FAMILY_DIRS = {
     "acestep": "acestep",
     "acestep_gguf": "acestep-gguf",
+    "acestep_v1": "acestep-v1",
     "heartmula": "heartmula",
+    "minimax": "minimax",
+    "stable_audio": "stable-audio-3",
     "yue": "yue2",
     "musicgen": "musicgen",
 }

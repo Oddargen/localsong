@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..engines.base import EngineError, GenerationRequest as EngineRequest
 from ..models import Track
 from ..paths import Layout
-from ..registry import ModelSpec
+from ..registry import ModelSpec, adapter_available
 from ..schemas import GenerationRequest as ApiRequest
 from ..security import require_id
 
@@ -63,6 +63,13 @@ def check_capabilities(payload: ApiRequest, spec: ModelSpec) -> None:
     The engine repeats these checks at generation time; this catches the request
     while the user is still looking at the form.
     """
+    if not adapter_available(spec):
+        raise EngineError(
+            f"{spec.display_name} is catalogued but not runnable in this build: no "
+            "inference adapter exists for it yet. Its weights can still be downloaded "
+            "and verified from the Models page."
+        )
+
     capabilities = set(spec.capabilities)
     instrumental = payload.effective_instrumental()
 

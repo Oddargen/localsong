@@ -112,7 +112,10 @@ class ModelSpec:
 FAMILY_LABELS = {
     "acestep": "ACE-Step 1.5",
     "acestep_gguf": "ACE-Step 1.5 GGUF",
+    "acestep_v1": "ACE-Step v1",
     "heartmula": "HeartMuLa",
+    "minimax": "MiniMax Music 3",
+    "stable_audio": "Stable Audio 3",
     "yue": "YuE2",
     "musicgen": "MusicGen",
 }
@@ -127,6 +130,18 @@ FAMILY_NOTES = {
         "acestep.cpp GGML runtime on CPU, CUDA, Metal or Vulkan. Much lower memory "
         "than the PyTorch build; needs a local acestep.cpp build."
     ),
+    "acestep_v1": (
+        "The original 3.5B ACE-Step model, Apache-2.0 and lighter than 1.5. Uses the "
+        "ACE-Step 1.0 pipeline; the adapter is not written yet."
+    ),
+    "minimax": (
+        "MiniMax Music 3: lyrics-conditioned full songs up to five minutes. Large "
+        "diffusers checkpoints plus GGUF conversions for GGML runtimes."
+    ),
+    "stable_audio": (
+        "Stable Audio 3 Small from Stability AI: a 0.5B music DiT with a T5Gemma "
+        "text encoder, including a sub-1 GB GGUF conversion."
+    ),
     "heartmula": (
         "HeartMuLa OSS, a lyrics-conditioned full-song model with multilingual vocals. "
         "Needs HeartCodec plus the MuLa checkpoint."
@@ -140,6 +155,14 @@ FAMILY_NOTES = {
         "Weights are CC BY-NC 4.0."
     ),
 }
+
+# Families below are catalogued from their upstream cards but have no inference
+# adapter in this build. `engine=""` means: download, verify and delete work;
+# the Models page says "adapter not implemented" and generation is refused.
+CATALOGUE_ONLY_NOTE = (
+    "Catalogue entry only: weights can be downloaded, verified and deleted, but "
+    "this build has no inference adapter for it yet, so generation is refused."
+)
 
 ACE_CORE = "ACE-Music/Ace-Step1.5"
 
@@ -499,6 +522,273 @@ ACE_GGUF_SPECS: tuple[ModelSpec, ...] = (
     ),
 )
 
+# --- Catalogued 2026 releases ------------------------------------------------
+# Metadata below was read from each repository's own API entry and card
+# (file list, summed size, licence field, gating) - nothing is estimated except
+# hardware figures, which are marked as such in the notes.
+MINIMAX_CARD = "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
+MINIMAX_GGUF = "Serveurperso/MiniMax-Music3-GGUF"
+ACE_V1_REPO = "ACE-Music/ACE-Step-v1-3.5B"
+SA3_REPO = "stabilityai/stable-audio-3-small-music"
+SA3_GGUF = "thepatch/stable-audio-3-small-music-GGUF"
+
+CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="minimax-music3",
+        display_name="MiniMax Music 3",
+        family="minimax",
+        engine="",
+        description=(
+            "Lyrics-conditioned full songs up to five minutes with expressive vocals and "
+            "long-range structure, from MiniMax. Diffusers checkpoint set (transformer, "
+            "language model, flow-matching VAE, vocoder)."
+        ),
+        repo_id="MiniMaxAI/MiniMax-Music3",
+        approx_size_gb=53.4,
+        license="MiniMax Music 3 Community Licence",
+        license_url=MINIMAX_CARD,
+        capabilities=(
+            "text2music",
+            "lyrics",
+            "vocals",
+            "instrumental",
+            "duration_control",
+        ),
+        min_ram_gb=32,
+        min_vram_gb=24,
+        recommended_vram_gb=32,
+        cpu_supported=False,
+        required_package="minimax-music3",
+        runtime_modules=(),
+        components=(
+            Component(
+                "MiniMaxAI/MiniMax-Music3",
+                ".",
+                53.4,
+                "Diffusers checkpoint set (transformer, LM, VAE, vocoder)",
+                provides=("transformer", "language_model", "flowmatching_vae.pth"),
+            ),
+        ),
+        quality_rank=95,
+        license_note=(
+            "The repository declares no OSI licence; the model card links a MiniMax "
+            "community licence. Read it before any commercial use."
+        ),
+        notes=CATALOGUE_ONLY_NOTE + " Hardware figures are estimates from the checkpoint size.",
+    ),
+    ModelSpec(
+        id="minimax-music3-gguf-q8",
+        display_name="MiniMax Music 3 GGUF (Q8_0)",
+        family="minimax",
+        engine="",
+        description=(
+            "The same MiniMax Music 3 pipeline as GGUF: language model Q8_0, transformer "
+            "Q8_0, RVQ depth decoder Q8_0 plus F32 condition encoder and vocoder."
+        ),
+        repo_id=MINIMAX_GGUF,
+        approx_size_gb=11.9,
+        license="MiniMax Music 3 Community Licence",
+        license_url=MINIMAX_CARD,
+        capabilities=(
+            "text2music",
+            "lyrics",
+            "vocals",
+            "instrumental",
+            "duration_control",
+        ),
+        min_ram_gb=16,
+        min_vram_gb=8,
+        recommended_vram_gb=12,
+        cpu_supported=True,
+        required_package="a GGML runtime for MiniMax Music 3 (audio.cpp)",
+        runtime_modules=(),
+        components=(
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                0.09,
+                "Condition encoder (F32)",
+                provides=("MiniMax-Music3-condition_encoder-F32.gguf",),
+                patterns=("MiniMax-Music3-condition_encoder-F32.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                8.50,
+                "Language model (Q8_0)",
+                provides=("MiniMax-Music3-language_model-Q8_0.gguf",),
+                patterns=("MiniMax-Music3-language_model-Q8_0.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                2.42,
+                "Transformer (Q8_0)",
+                provides=("MiniMax-Music3-transformer-Q8_0.gguf",),
+                patterns=("MiniMax-Music3-transformer-Q8_0.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                0.64,
+                "RVQ depth decoder (Q8_0)",
+                provides=("MiniMax-Music3-rvq_depth_decoder-Q8_0.gguf",),
+                patterns=("MiniMax-Music3-rvq_depth_decoder-Q8_0.gguf",),
+            ),
+            Component(
+                MINIMAX_GGUF,
+                ".",
+                0.29,
+                "Vocoder (F32)",
+                provides=("MiniMax-Music3-vocoder-F32.gguf",),
+                patterns=("MiniMax-Music3-vocoder-F32.gguf",),
+            ),
+        ),
+        quality_rank=93,
+        license_note=(
+            "Weights carry the MiniMax community licence; the GGUF conversion adds no terms."
+        ),
+        notes=(
+            CATALOGUE_ONLY_NOTE + " The GGUF files are published for GGML runtimes "
+            "(the audio.cpp / hot-step-cpp family); LocalSong does not drive those yet."
+        ),
+    ),
+    ModelSpec(
+        id="acestep-v1-3-5b",
+        display_name="ACE-Step v1 3.5B",
+        family="acestep_v1",
+        engine="",
+        description=(
+            "The original ACE-Step 3.5B text-to-music model (diffusers layout: ACE-Step "
+            "transformer, DCAE, vocoder, UMT5 text encoder). Apache-2.0, and lighter than "
+            "the 1.5 checkpoints."
+        ),
+        repo_id=ACE_V1_REPO,
+        approx_size_gb=7.7,
+        license="Apache-2.0",
+        license_url="https://github.com/ace-step/ACE-Step/blob/main/LICENSE",
+        capabilities=(
+            "text2music",
+            "lyrics",
+            "vocals",
+            "instrumental",
+            "duration_control",
+        ),
+        min_ram_gb=16,
+        min_vram_gb=6,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        required_package="ace-step (v1 pipeline)",
+        runtime_modules=(),
+        components=(
+            Component(
+                ACE_V1_REPO,
+                ".",
+                7.7,
+                "ACE-Step v1 checkpoint set",
+                provides=(
+                    "ace_step_transformer",
+                    "music_dcae_f8c8",
+                    "music_vocoder",
+                    "umt5-base",
+                ),
+            ),
+        ),
+        quality_rank=76,
+        license_note="Code and weights Apache-2.0.",
+        notes=(
+            CATALOGUE_ONLY_NOTE + " ACE-Step v1 uses the 1.0 pipeline, which is a "
+            "different API from the 1.5 adapter; no GGUF conversion is published for it "
+            "on Hugging Face."
+        ),
+    ),
+    ModelSpec(
+        id="stable-audio-3-small-music",
+        display_name="Stable Audio 3 Small (music)",
+        family="stable_audio",
+        engine="",
+        description=(
+            "Stability AI's small music model from the Stable Audio 3 family: a 0.5B DiT "
+            "with a T5Gemma text encoder, about 3.3 GB. Gated repository."
+        ),
+        repo_id=SA3_REPO,
+        approx_size_gb=3.3,
+        license="Stability AI Community Licence",
+        license_url="https://huggingface.co/stabilityai/stable-audio-3-small-music",
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=8,
+        min_vram_gb=4,
+        recommended_vram_gb=6,
+        cpu_supported=True,
+        required_package="stable-audio-3",
+        runtime_modules=(),
+        components=(
+            Component(
+                SA3_REPO,
+                ".",
+                3.3,
+                "DiT + T5Gemma text encoder",
+                provides=("model.safetensors", "t5gemma-b-b-ul2"),
+            ),
+        ),
+        quality_rank=70,
+        license_note=(
+            "Stability AI Community Licence: read the gated card before use. The "
+            "repository requires accepting its terms and an HF_TOKEN to download."
+        ),
+        notes=CATALOGUE_ONLY_NOTE,
+        hf_gated=True,
+    ),
+    ModelSpec(
+        id="stable-audio-3-small-music-gguf-q8",
+        display_name="Stable Audio 3 Small GGUF (Q8_0)",
+        family="stable_audio",
+        engine="",
+        description=(
+            "Q8_0 GGUF conversion of Stable Audio 3 Small: 0.5B DiT plus the SAME-S "
+            "conditioning encoder, under 1 GB together."
+        ),
+        repo_id=SA3_GGUF,
+        approx_size_gb=0.6,
+        license="Stability AI Community Licence",
+        license_url="https://huggingface.co/stabilityai/stable-audio-3-small-music",
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=4,
+        min_vram_gb=2,
+        recommended_vram_gb=4,
+        cpu_supported=True,
+        required_package="a GGML runtime for Stable Audio 3 (sa3.cpp)",
+        runtime_modules=(),
+        components=(
+            Component(
+                SA3_GGUF,
+                ".",
+                0.47,
+                "0.5B DiT (Q8_0)",
+                provides=("stable-audio-3-small-music-dit-0.5B-v1.0-Q8_0.gguf",),
+                patterns=("stable-audio-3-small-music-dit-0.5B-v1.0-Q8_0.gguf",),
+            ),
+            Component(
+                SA3_GGUF,
+                ".",
+                0.11,
+                "SAME-S encoder (Q8_0)",
+                provides=("stable-audio-3-small-music-same-s-v1.0-Q8_0.gguf",),
+                patterns=("stable-audio-3-small-music-same-s-v1.0-Q8_0.gguf",),
+            ),
+        ),
+        quality_rank=72,
+        license_note=(
+            "Community-licence weights; the GGUF conversion adds no terms. Check the "
+            "converter's card for the text-encoder file the runtime expects."
+        ),
+        notes=(
+            CATALOGUE_ONLY_NOTE + " This repo ships the DiT and conditioning encoder "
+            "only; a sa3.cpp-family runtime supplies the rest."
+        ),
+    ),
+)
+
 HEART_SPECS: tuple[ModelSpec, ...] = (
     ModelSpec(
         id="heartmula-oss-3b",
@@ -762,10 +1052,19 @@ MUSICGEN_SPECS: tuple[ModelSpec, ...] = (
 SPECS: tuple[ModelSpec, ...] = (
     *ACE_SPECS,
     *ACE_GGUF_SPECS,
+    *CATALOGUE_SPECS,
     *HEART_SPECS,
     *YUE_SPECS,
     *MUSICGEN_SPECS,
 )
+
+# Families whose inference adapter is not written yet. Their models can be
+# downloaded; they are never offered as runnable.
+CATALOGUE_ONLY_ENGINES: frozenset[str] = frozenset({"", "minimax", "stable_audio", "acestep_v1"})
+
+
+def adapter_available(spec: ModelSpec) -> bool:
+    return bool(spec.engine) and spec.engine not in {"minimax", "stable_audio", "acestep_v1"}
 
 MODEL_INDEX: dict[str, ModelSpec] = {spec.id: spec for spec in SPECS}
 
@@ -788,6 +1087,8 @@ def recommended_for_hardware(vram_gb: float, ram_gb: float, cpu_only: bool) -> M
     """Pick the highest quality_rank spec the machine can actually load."""
     best: ModelSpec | None = None
     for spec in SPECS:
+        if not adapter_available(spec):
+            continue
         if cpu_only and not spec.cpu_supported:
             continue
         if not cpu_only and vram_gb < spec.min_vram_gb:

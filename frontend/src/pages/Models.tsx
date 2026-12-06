@@ -35,6 +35,7 @@ const COMPAT_STYLES: Record<string, string> = {
   vram_low: 'bg-ochre-soft text-ochre border-ochre-soft',
   ram_low: 'bg-ochre-soft text-ochre border-ochre-soft',
   runtime_missing: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
+  adapter_missing: 'bg-ink-750 text-haze-400 border-ink-600',
   unknown: 'bg-ink-900 text-haze-400 border-ink-700',
 }
 
@@ -44,6 +45,7 @@ const COMPAT_LABELS: Record<string, string> = {
   vram_low: 'Insufficient VRAM',
   ram_low: 'Not enough RAM',
   runtime_missing: 'Runtime not installed',
+  adapter_missing: 'Adapter not implemented',
   unknown: 'Unknown',
 }
 

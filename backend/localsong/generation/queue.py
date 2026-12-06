@@ -31,7 +31,7 @@ from ..events import BUS
 from ..manager import ModelManager
 from ..models import Job, Track, utcnow
 from ..paths import Layout
-from ..registry import ModelSpec, get_spec
+from ..registry import ModelSpec, adapter_available, get_spec
 from ..schemas import GenerationRequest as ApiRequest
 from ..settings_store import get_setting
 from .builder import build_request, check_capabilities
@@ -220,6 +220,16 @@ class GenerationQueue:
     # -- public API --------------------------------------------------------
     def submit(self, db: Session, payload: ApiRequest) -> Job:
         spec = get_spec(payload.model_id)  # KeyError -> 404 in the router
+
+        # Catalogue-only entries are refused before the installed check: telling
+        # someone to download 53 GB for a model that can never run would be
+        # worse than useless.
+        if not adapter_available(spec):
+            raise EngineError(
+                f"{spec.display_name} is catalogued but not runnable in this build: no "
+                "inference adapter exists for it yet. Its weights can still be downloaded "
+                "and verified from the Models page."
+            )
 
         from ..downloader import model_installed
 

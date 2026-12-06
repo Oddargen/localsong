@@ -111,6 +111,7 @@ export type Compatibility =
   | 'vram_low'
   | 'ram_low'
   | 'runtime_missing'
+  | 'adapter_missing'
   | 'unknown'
 
 export interface ModelRecord {
