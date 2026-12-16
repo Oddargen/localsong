@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from localsong import registry
-from localsong.engines import create_engine
+from localsong.engines import create_engine, native
 from localsong.engines.acestep_gguf import AceStepGGUFEngine
 from localsong.engines.base import (
     EngineContext,
@@ -31,6 +31,17 @@ from localsong.engines.gguf import (
     select_components,
 )
 from localsong.paths import build_layout
+
+
+@pytest.fixture(autouse=True)
+def isolated_runtimes(tmp_path: Path, monkeypatch):
+    """A runtime installed on this machine must not decide a test's outcome."""
+    monkeypatch.delenv("LOCALSONG_ACESTEP_CPP", raising=False)
+    monkeypatch.setattr(native, "THIRD_PARTY", tmp_path / "third_party")
+    monkeypatch.setattr(native.shutil, "which", lambda name: None)
+    native.clear_cache()
+    yield
+    native.clear_cache()
 
 
 def _string(text: str) -> bytes:

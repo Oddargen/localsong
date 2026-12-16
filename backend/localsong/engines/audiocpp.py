@@ -84,11 +84,17 @@ class MiniMaxMusic3Engine(NativeEngineMixin, BaseEngine):
                 + ", ".join(missing)
                 + f". Download the set from the Models page into {self.root}."
             )
-        config = self.root / "config.json"
-        if not config.is_file():
+        required_config = self.CONFIG_FILES
+        missing_config = [
+            relative
+            for relative in required_config
+            if not (self.root / relative).is_file()
+        ]
+        if missing_config:
             raise EngineError(
-                "The MiniMax Music 3 GGUF package is missing config.json and the tokenizer; "
-                "the runtime cannot load the components without them."
+                "The MiniMax Music 3 GGUF package is missing the component configs "
+                f"or tokenizer: {', '.join(missing_config)}. The runtime cannot load "
+                "the components without them."
             )
         self.progress(None, f"Using {len(self.components)} GGUF components")
         self._loaded = True
@@ -98,6 +104,18 @@ class MiniMaxMusic3Engine(NativeEngineMixin, BaseEngine):
         self.binary = None
         self.components = {}
         self._loaded = False
+
+    # Files audio.cpp reads before it loads any weights.
+    CONFIG_FILES = (
+        "config.json",
+        "config/language_model.json",
+        "config/rvq_depth_decoder.json",
+        "config/condition_encoder.json",
+        "config/transformer.json",
+        "config/vocoder.json",
+        "tokenizer/tokenizer.json",
+        "tokenizer/tokenizer_config.json",
+    )
 
     def _select_components(self) -> dict[str, Path]:
         chosen: dict[str, Path] = {}

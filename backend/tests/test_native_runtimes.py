@@ -8,6 +8,7 @@ needs the native runtime and several gigabytes of weights.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -170,8 +171,18 @@ def _minimax_context(tmp_path: Path) -> EngineContext:
         "config.json",
     ):
         (root / name).write_bytes(b"stub")
+    (root / "config").mkdir(exist_ok=True)
+    for name in (
+        "language_model.json",
+        "rvq_depth_decoder.json",
+        "condition_encoder.json",
+        "transformer.json",
+        "vocoder.json",
+    ):
+        (root / "config" / name).write_bytes(b"{}")
     (root / "tokenizer").mkdir(exist_ok=True)
     (root / "tokenizer" / "tokenizer.json").write_bytes(b"{}")
+    (root / "tokenizer" / "tokenizer_config.json").write_bytes(b"{}")
     return EngineContext(
         spec=registry.get_spec("minimax-music3-gguf-q8"),
         family_root=root,
@@ -236,6 +247,19 @@ def test_minimax_engine_builds_the_documented_cli(tmp_path: Path, monkeypatch) -
     assert output.extra["components"]["language_model"] == "language_model_q8_0.gguf"
 
 
+def test_minimax_engine_reports_missing_config_and_tokenizer(tmp_path: Path, monkeypatch) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    ctx = _minimax_context(tmp_path)
+    (Path(ctx.family_root) / "tokenizer" / "tokenizer_config.json").unlink()
+    engine = create_engine(ctx)
+
+    with pytest.raises(EngineError) as caught:
+        engine.load()
+    assert "tokenizer_config.json" in str(caught.value)
+
+
 def test_minimax_engine_reports_an_incomplete_package(tmp_path: Path, monkeypatch) -> None:
     folder = _stub_binary(tmp_path, "audiocpp_cli")
     monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
@@ -248,6 +272,62 @@ def test_minimax_engine_reports_an_incomplete_package(tmp_path: Path, monkeypatc
     with pytest.raises(EngineError) as caught:
         engine.load()
     assert "incomplete" in str(caught.value)
+
+
+def test_native_runner_streams_output_instead_of_blocking_the_pipe(tmp_path: Path) -> None:
+    """Large runtime logs must not deadlock the child on a full pipe."""
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    try:
+        engine = create_engine(_minimax_context(tmp_path))
+        script = (
+            "import sys\n"
+            "for i in range(12000):\n"
+            "    print('progress line %06d ' % i + 'x' * 60)\n"
+            "sys.stderr.write('runtime finished\\n')\n"
+        )
+        output = engine._run([sys.executable, "-c", script], timeout=30)
+    finally:
+        clear_cache()
+        monkeypatch.undo()
+
+    assert output.count("progress line") == 12000
+    assert "runtime finished" in output
+
+
+def test_native_runner_accepts_path_arguments(tmp_path: Path) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    try:
+        engine = create_engine(_minimax_context(tmp_path))
+        output = engine._run([Path(sys.executable), "-c", "print('path args ok')"], timeout=30)
+    finally:
+        clear_cache()
+        monkeypatch.undo()
+
+    assert "path args ok" in output
+
+
+def test_native_runner_reports_the_child_stderr_on_failure(tmp_path: Path) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    try:
+        engine = create_engine(_minimax_context(tmp_path))
+        script = "import sys; sys.stderr.write('model file is corrupt\\n'); sys.exit(3)"
+        with pytest.raises(EngineError) as caught:
+            engine._run([sys.executable, "-c", script], timeout=30)
+    finally:
+        clear_cache()
+        monkeypatch.undo()
+
+    assert "exit 3" in str(caught.value)
+    assert "model file is corrupt" in str(caught.value)
 
 
 # -- Stable Audio 3 on sa3.cpp ----------------------------------------------

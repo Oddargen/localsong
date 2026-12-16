@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -175,7 +176,7 @@ class NativeEngineMixin:
 
     def _run(self, argv: list[str], timeout: float) -> str:
         ctx = self.ctx  # type: ignore[assignment]
-        self.log.info("%s: %s", Path(argv[0]).name, " ".join(argv))  # type: ignore[attr-defined]
+        self.log.info("%s: %s", Path(argv[0]).name, " ".join(str(part) for part in argv))  # type: ignore[attr-defined]
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0  # type: ignore[attr-defined]
         try:
             process = subprocess.Popen(  # noqa: S603 - argv built here, no shell
@@ -190,26 +191,46 @@ class NativeEngineMixin:
         except FileNotFoundError as exc:
             raise RuntimeMissing(f"Could not start {argv[0]}: {exc}") from exc
 
-        started = time.time()
-        while process.poll() is None:
-            if ctx.cancel_event.is_set():  # type: ignore[attr-defined]
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                raise GenerationCancelled("Generation cancelled.")
-            if time.time() - started > timeout:
-                process.kill()
-                raise EngineError(
-                    f"{Path(argv[0]).name} exceeded {timeout / 60:.0f} minutes and was stopped."
-                )
-            time.sleep(0.4)
+        # Drain the pipe continuously. These runtimes write model-load and
+        # step progress to stdout/stderr; if nobody reads it, the pipe buffer
+        # fills and the child blocks forever.
+        lines: list[str] = []
 
-        output = process.stdout.read() if process.stdout else ""
+        def drain() -> None:
+            assert process.stdout is not None
+            for raw in process.stdout:
+                text = raw.rstrip()
+                lines.append(text)
+                if text:
+                    self.log.info("%s: %s", Path(argv[0]).name, text)  # type: ignore[attr-defined]
+
+        reader = threading.Thread(target=drain, name="native-runtime-log", daemon=True)
+        reader.start()
+
+        started = time.time()
+        try:
+            while process.poll() is None:
+                if ctx.cancel_event.is_set():  # type: ignore[attr-defined]
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                    raise GenerationCancelled("Generation cancelled.")
+                if time.time() - started > timeout:
+                    process.kill()
+                    raise EngineError(
+                        f"{Path(argv[0]).name} exceeded {timeout / 60:.0f} minutes and was stopped."
+                    )
+                time.sleep(0.2)
+        finally:
+            reader.join(timeout=5)
+            if process.stdout is not None:
+                process.stdout.close()
+
         if process.returncode not in (0, None):
-            tail = (output or "").strip().splitlines()[-8:]
+            tail = [line for line in lines if line.strip()][-8:]
             raise EngineError(
                 f"{Path(argv[0]).name} failed (exit {process.returncode}). " + " ".join(tail)
             )
-        return output or ""
+        return "\n".join(lines)
