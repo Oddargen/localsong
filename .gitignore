@@ -1,6 +1,8 @@
 # --- Local Song: never commit anything generated or downloaded ---------------
 # Model weights (multi-GB, downloaded on demand)
 models/
+# Native GGML runtimes installed or built from the app
+third_party/
 # Library, database, artwork, cache, per-job logs
 data/
 # Local configuration and secrets

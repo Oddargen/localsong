@@ -16,8 +16,6 @@ build one; it never pretends the checkpoint works.
 from __future__ import annotations
 
 import json
-import os
-import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -27,18 +25,18 @@ from .base import (
     BaseEngine,
     EngineError,
     EngineOutput,
-    GenerationCancelled,
     GenerationRequest,
     RuntimeMissing,
 )
 from .gguf import ROLES, ROLE_LABELS, find_acestep_cpp, select_components, scan_directory
+from .native import NativeEngineMixin
 
 # Turbo preset from the upstream docs; SFT/base presets are 50 steps, CFG 1.0.
 PROFILE_STEPS = {"high": 50, "balanced": 8, "low_memory": 8}
 PROFILE_SHIFT = {"high": 1.0, "balanced": 3.0, "low_memory": 3.0}
 
 
-class AceStepGGUFEngine(BaseEngine):
+class AceStepGGUFEngine(NativeEngineMixin, BaseEngine):
     family = "acestep_gguf"
 
     def __init__(self, ctx) -> None:
@@ -142,48 +140,6 @@ class AceStepGGUFEngine(BaseEngine):
         return payload
 
     # -- process helpers ---------------------------------------------------
-    def _run(self, argv: list[str], timeout: float) -> None:
-        """Run one CLI, streaming nothing but forwarding cancel and errors."""
-        self.log.info("acestep.cpp: %s", " ".join(str(part) for part in argv))
-        try:
-            process = subprocess.Popen(  # noqa: S603 - argv is built here, no shell
-                [str(part) for part in argv],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                cwd=str(self.models_dir),
-            )
-        except FileNotFoundError as exc:
-            raise RuntimeMissing(f"Could not start {argv[0]}: {exc}") from exc
-
-        started = time.time()
-        while True:
-            if self.ctx.cancel_event.is_set():
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                raise GenerationCancelled("Generation cancelled.")
-            if process.poll() is not None:
-                break
-            if time.time() - started > timeout:
-                process.kill()
-                raise EngineError(
-                    f"{Path(argv[0]).name} exceeded {timeout / 60:.0f} minutes and was stopped."
-                )
-            time.sleep(0.4)
-
-        output = process.stdout.read() if process.stdout else ""
-        if process.returncode not in (0, None):
-            tail = (output or "").strip().splitlines()[-6:]
-            raise EngineError(
-                f"{Path(argv[0]).name} failed (exit {process.returncode}). "
-                + " ".join(tail)
-            )
-
     @staticmethod
     def _newest(
         directory: Path,

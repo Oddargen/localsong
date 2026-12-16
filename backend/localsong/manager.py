@@ -32,7 +32,7 @@ from .engines import BaseEngine, EngineContext, EngineError, create_engine
 from .engines.base import RuntimeMissing
 from .models import InstalledModel
 from .paths import Layout
-from .installer import recipe_for_family
+from .installer import recipe_for_spec
 from .registry import SPECS, ModelSpec, adapter_available, get_spec
 
 logger = logging.getLogger(__name__)
@@ -58,13 +58,14 @@ class ModelManager:
 
     # -- runtime discovery -------------------------------------------------
     def binaries(self, spec: ModelSpec) -> dict[str, Path]:
-        """Native executables a family needs (GGUF models run on acestep.cpp)."""
+        """Native executables a family needs (GGUF models run on a *.cpp runtime)."""
         if not spec.runtime_binaries:
             return {}
         from .downloader import FAMILY_DIRS
-        from .engines.gguf import find_acestep_cpp
+        from .engines.native import find_binaries
 
-        return find_acestep_cpp(
+        return find_binaries(
+            spec.runtime_env,
             spec.runtime_binaries,
             self.layout.models / FAMILY_DIRS.get(spec.family, spec.family),
         )
@@ -99,7 +100,7 @@ class ModelManager:
                     "compatibility_reason": reason,
                     "runtime_installed": runtime_ok,
                     "runtime_hint": self.runtime_hint(spec, packages, binaries),
-                    "install_backend": recipe_for_family(spec.family),
+                    "install_backend": recipe_for_spec(spec),
                 }
             )
         return rows
@@ -114,9 +115,11 @@ class ModelManager:
             found = self.binaries(spec) if binaries is None else binaries
             missing_bins = [name for name in spec.runtime_binaries if name not in found]
             if missing_bins:
+                label = spec.runtime_label
                 return (
-                    f"Missing native runtime: {', '.join(missing_bins)}. Build acestep.cpp "
-                    "and set LOCALSONG_ACESTEP_CPP to the checkout or build folder."
+                    f"Missing native runtime: {', '.join(missing_bins)}. Install {label} "
+                    "from Settings → Backend packages, or set "
+                    f"{spec.runtime_env} to its folder."
                 )
             return ""
         missing = [module for module in spec.runtime_modules if not packages.get(module, False)]
