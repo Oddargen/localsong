@@ -133,6 +133,7 @@ FAMILY_LABELS = {
     "acestep_v1": "ACE-Step v1",
     "heartmula": "HeartMuLa",
     "minimax": "MiniMax Music 3",
+    "ace_music": "ACE Music V1 Flash",
     "stable_audio": "Stable Audio 3",
     "yue": "YuE2",
     "musicgen": "MusicGen",
@@ -156,6 +157,11 @@ FAMILY_NOTES = {
         "MiniMax Music 3: lyrics-conditioned full songs up to five minutes. The GGUF "
         "package runs on the audio.cpp GGML runtime; the original diffusers checkpoint "
         "is catalogued but has no adapter here."
+    ),
+    "ace_music": (
+        "ACE Music V1 Flash: up to ten minutes of 48 kHz stereo songs with vocals in 30 "
+        "languages, or instrumentals. The self-contained GGUF packages run on the "
+        "audio.cpp GGML runtime."
     ),
     "stable_audio": (
         "Stable Audio 3 Small from Stability AI: a 0.5B music DiT with a T5Gemma "
@@ -547,10 +553,113 @@ ACE_GGUF_SPECS: tuple[ModelSpec, ...] = (
 # hardware figures, which are marked as such in the notes.
 MINIMAX_CARD = "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
 MINIMAX_GGUF = "audio-cpp/MiniMax-Music3-GGUF"
+ACE_MUSIC_CARD = "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash"
+ACE_MUSIC_GGUF = "audio-cpp/ACE-Music-V1-Flash-GGUF"
+ACE_MUSIC_CAPABILITIES: tuple[Capability, ...] = (
+    "text2music",
+    "lyrics",
+    "vocals",
+    "instrumental",
+    "multilingual",
+    "genre_control",
+    "duration_control",
+)
 ACE_V1_REPO = "ACE-Music/ACE-Step-v1-3.5B"
 SA3_REPO = "stabilityai/stable-audio-3-small-music"
 SA3_GGUF = "thepatch/stable-audio-3-small-music-GGUF"
 SA3_T5_GGUF = "thepatch/t5gemma-b-b-ul2-GGUF"
+
+ACE_MUSIC_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="ace-music-v1-flash-gguf-q8",
+        display_name="ACE Music V1 Flash GGUF (Q8_0)",
+        family="ace_music",
+        engine="ace_music_gguf",
+        description=(
+            "ACE Music V1 Flash as a self-contained GGUF: looped language model, text "
+            "encoders, DiT and stereo waveform decoder in one file. Full songs up to ten "
+            "minutes in 30 languages, or instrumentals, at 48 kHz stereo."
+        ),
+        repo_id=ACE_MUSIC_GGUF,
+        approx_size_gb=6.77,
+        license="ACE Music v1 Flash Community Licence",
+        license_url=ACE_MUSIC_CARD + "/blob/main/LICENSE",
+        capabilities=ACE_MUSIC_CAPABILITIES,
+        min_ram_gb=16,
+        min_vram_gb=8,
+        recommended_vram_gb=10,
+        cpu_supported=True,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                ACE_MUSIC_GGUF,
+                ".",
+                6.77,
+                "ACE Music V1 Flash (Q8_0, self-contained)",
+                provides=("ace-music-v1-flash-q8_0.gguf",),
+                patterns=("ace-music-v1-flash-q8_0.gguf",),
+            ),
+        ),
+        quality_rank=96,
+        license_note=(
+            "Weights use the ACE Music v1 Flash Community Licence, not Apache-2.0: "
+            "visible ACE Music attribution is required and commercial or "
+            "music-generation-service terms apply. The runtime code is Apache-2.0."
+        ),
+        notes=(
+            "Runs on the audio.cpp GGML runtime (audiocpp_cli --family ace_music). "
+            "Install audio.cpp from Settings → Backend packages, then generate here. "
+            "Covers the model's 30 sung languages; Bengali is not one of them. Q8_0 is "
+            "the recommended package for lyric coverage."
+        ),
+    ),
+    ModelSpec(
+        id="ace-music-v1-flash-gguf-q4",
+        display_name="ACE Music V1 Flash GGUF (Q4_0)",
+        family="ace_music",
+        engine="ace_music_gguf",
+        description=(
+            "Smaller Q4_0 package of ACE Music V1 Flash: the same self-contained song "
+            "model in 4.89 GB, with lower memory use than Q8_0 and slightly weaker "
+            "lyric recall."
+        ),
+        repo_id=ACE_MUSIC_GGUF,
+        approx_size_gb=4.89,
+        license="ACE Music v1 Flash Community Licence",
+        license_url=ACE_MUSIC_CARD + "/blob/main/LICENSE",
+        capabilities=ACE_MUSIC_CAPABILITIES,
+        min_ram_gb=12,
+        min_vram_gb=6,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                ACE_MUSIC_GGUF,
+                ".",
+                4.89,
+                "ACE Music V1 Flash (Q4_0, self-contained)",
+                provides=("ace-music-v1-flash-q4_0.gguf",),
+                patterns=("ace-music-v1-flash-q4_0.gguf",),
+            ),
+        ),
+        quality_rank=92,
+        license_note=(
+            "Weights use the ACE Music v1 Flash Community Licence, not Apache-2.0: "
+            "visible ACE Music attribution is required and commercial or "
+            "music-generation-service terms apply. The runtime code is Apache-2.0."
+        ),
+        notes=(
+            "Runs on the audio.cpp GGML runtime (audiocpp_cli --family ace_music). "
+            "Use this package on 8 GB GPUs; Q8_0 is the better choice when memory allows. "
+            "Covers the model's 30 sung languages; Bengali is not one of them."
+        ),
+    ),
+)
 
 CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
     ModelSpec(
@@ -1107,6 +1216,7 @@ MUSICGEN_SPECS: tuple[ModelSpec, ...] = (
 SPECS: tuple[ModelSpec, ...] = (
     *ACE_SPECS,
     *ACE_GGUF_SPECS,
+    *ACE_MUSIC_SPECS,
     *CATALOGUE_SPECS,
     *HEART_SPECS,
     *YUE_SPECS,

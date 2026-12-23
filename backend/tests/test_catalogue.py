@@ -54,6 +54,8 @@ def test_catalogue_sizes_match_their_components(model_id: str) -> None:
 def test_gguf_components_download_only_their_files() -> None:
     for model_id in (
         "acestep-gguf-turbo-q8",
+        "ace-music-v1-flash-gguf-q8",
+        "ace-music-v1-flash-gguf-q4",
         "minimax-music3-gguf-q8",
         "stable-audio-3-small-music-gguf-q8",
     ):

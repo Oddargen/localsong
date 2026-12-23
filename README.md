@@ -125,6 +125,7 @@ before a download starts.
 | **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
 | **ACE-Step 1.5 GGUF** | Turbo Q8_0 with the 1.7B or 4B planner — `Serveurperso/ACE-Step-1.5-GGUF` | Same songs as ACE-Step, run by the native acestep.cpp GGML runtime | MIT |
+| **ACE Music V1 Flash** | Q8_0 (6.77 GB, recommended) and Q4_0 (4.89 GB) self-contained GGUFs for audio.cpp — `audio-cpp/ACE-Music-V1-Flash-GGUF` | Songs up to ten minutes at 48 kHz stereo, vocals in 30 languages or instrumental | ACE Music v1 Flash Community Licence |
 | **MiniMax Music 3** | Q8_0 GGUF package for audio.cpp (`audio-cpp/MiniMax-Music3-GGUF`, 12.6 GB); full diffusers set (53.4 GB) catalogued | Songs up to five minutes with vocals, conditioned on lyrics and a style description | MiniMax community licence |
 | **ACE-Step v1** | 3.5B (`ACE-Music/ACE-Step-v1-3.5B`, 7.7 GB) | Original ACE-Step text-to-music, lighter than 1.5. No GGUF published | Apache-2.0 |
 | **Stable Audio 3 Small** | GGUF set for sa3.cpp (1.15 GB: DiT, SAME, conditioner, T5Gemma, tokenizer); gated diffusers set (3.3 GB) catalogued | 0.5B music DiT with a T5Gemma text encoder | Stability AI Community Licence |
@@ -147,7 +148,7 @@ no `pip`, no copying build commands out of a README:
 | Runtime | Runs | Binaries | Install |
 | --- | --- | --- | --- |
 | [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) | ACE-Step 1.5 GGUF | `ace-lm`, `ace-synth` | source build (CMake + C++17) |
-| [audio.cpp](https://github.com/0xShug0/audio.cpp) | MiniMax Music 3 GGUF | `audiocpp_cli` | upstream prebuilt release |
+| [audio.cpp](https://github.com/0xShug0/audio.cpp) | ACE Music V1 Flash GGUF, MiniMax Music 3 GGUF | `audiocpp_cli` | upstream prebuilt release |
 | [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp) | Stable Audio 3 GGUF | `sa3-generate` | upstream prebuilt release |
 
 **Settings → Backend packages → Install** downloads the prebuilt archive (or
@@ -170,9 +171,12 @@ What each set needs on disk:
 * **ACE-Step 1.5 GGUF** — text encoder, planner LM, DiT and VAE. The app inspects
 their GGUF headers (architecture, tensor count, quantisation) and refuses to
 generate until all four are present.
+* **ACE Music V1 Flash GGUF** — one self-contained file (`ace-music-v1-flash-q8_0.gguf`
+  or `q4_0.gguf`) holding the language model, text encoders, DiT, decoder and
+  lyric-language classifier.
 * **MiniMax Music 3 GGUF** — the audio.cpp component package: language model, flow
-transformer, RVQ depth decoder, condition encoder, vocoder, plus `config.json`,
-`config/*.json` and the tokenizer.
+  transformer, RVQ depth decoder, condition encoder, vocoder, plus `config.json`,
+  `config/*.json` and the tokenizer.
 * **Stable Audio 3 GGUF** — five files: DiT, SAME autoencoder, conditioner sidecar,
 T5Gemma text encoder and tokenizer vocabulary.
 

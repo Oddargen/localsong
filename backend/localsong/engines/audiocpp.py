@@ -1,14 +1,15 @@
-"""MiniMax Music 3 through GGUF weights and the `audio.cpp` runtime.
+"""MiniMax Music 3 and ACE Music V1 Flash through the `audio.cpp` runtime.
 
-The checkpoint is a component package (language model, flow transformer, RVQ
-depth decoder, condition encoder, vocoder, tokenizer and configs). This adapter
-shells out to `audiocpp_cli --task gen --family minimax_music3` and imports the
-WAV it writes, so no Python ML stack is loaded and peak memory stays with the
-C++ runtime.
+MiniMax is a component package (language model, flow transformer, RVQ depth
+decoder, condition encoder, vocoder, tokenizer and configs) driven with
+`audiocpp_cli --task gen --family minimax_music3`. ACE Music V1 Flash is one
+self-contained GGUF driven with `--family ace_music`. Both adapters shell out
+and import the WAV the CLI writes, so no Python ML stack is loaded and peak
+memory stays with the C++ runtime.
 
-Command shape, option names and the package layout come from the upstream docs
-(`docs/models/minimax_music3.md`). Without an `audio.cpp` install the engine
-refuses to run and names the installer; it never pretends the checkpoint works.
+Command shape, option names and package layouts come from the upstream docs
+(`docs/models/minimax_music3.md` and `docs/models/ace_music.md`). Without an
+`audio.cpp` install the engines refuse to run and name the installer.
 """
 
 from __future__ import annotations
@@ -46,6 +47,139 @@ COMPONENTS = {
 
 STEP_PROFILES = {"high": 40, "balanced": 30, "low_memory": 20}
 GUIDANCE_PROFILES = {"high": 2.0, "balanced": 1.7, "low_memory": 1.7}
+
+
+ACE_MUSIC_STEPS = {"high": 15, "balanced": 15, "low_memory": 10}
+
+
+class AceMusicEngine(NativeEngineMixin, BaseEngine):
+    """ACE Music V1 Flash from a self-contained GGUF on audio.cpp."""
+
+    family = "ace_music_gguf"
+
+    def __init__(self, ctx) -> None:
+        super().__init__(ctx)
+        self.root = Path(ctx.family_root)
+        self.binary: Path | None = None
+        self.model: Path | None = None
+
+    def runtime_available(self) -> tuple[bool, str]:
+        found = find_binaries(runtime_env(self.family), self.spec.runtime_binaries)
+        missing = [name for name in self.spec.runtime_binaries if name not in found]
+        if missing:
+            return False, (
+                f"audio.cpp is not installed (missing {', '.join(missing)}). Install it "
+                "from Settings → Backend packages, or set LOCALSONG_AUDIOCPP to the "
+                "extracted audio.cpp folder."
+            )
+        return True, ""
+
+    def load(self) -> None:
+        ok, message = self.runtime_available()
+        if not ok:
+            raise RuntimeMissing(message)
+        self.binary = find_binaries(
+            runtime_env(self.family), self.spec.runtime_binaries
+        )[self.spec.runtime_binaries[0]]
+        self.model = self._select_model()
+        if self.model is None:
+            expected = ", ".join(
+                pattern for component in self.spec.components for pattern in component.patterns
+            ) or "ace-music-v1-flash-*.gguf"
+            raise EngineError(
+                f"The ACE Music V1 Flash GGUF file is missing from {self.root} "
+                f"(expected {expected}). Download it from the Models page first."
+            )
+        self.progress(None, f"Using {self.model.name}")
+        self._loaded = True
+        self._loaded_at = time.time()
+
+    def unload(self) -> None:
+        self.binary = None
+        self.model = None
+        self._loaded = False
+
+    def _select_model(self) -> Path | None:
+        for component in self.spec.components:
+            for pattern in component.patterns:
+                for path in sorted(self.root.glob(pattern)):
+                    if path.is_file():
+                        return path
+        candidates = sorted(self.root.glob("ace-music-v1-flash-*.gguf"))
+        if candidates:
+            return sorted(candidates, key=lambda path: _rank(path.name))[0]
+        return None
+
+    def generate(self, request: GenerationRequest) -> EngineOutput:
+        if not self._loaded:
+            self.load()
+        self.validate(request)
+        self.check_cancel()
+
+        assert self.binary is not None and self.model is not None
+        job_dir = self.ctx.work_dir / f"ace-music-{uuid.uuid4().hex[:8]}"
+        job_dir.mkdir(parents=True, exist_ok=True)
+        output = job_dir / "ace-music.wav"
+
+        profile = self.ctx.profile if self.ctx.profile in ACE_MUSIC_STEPS else "balanced"
+        steps = int(request.steps or ACE_MUSIC_STEPS[profile])
+        seed = int(request.resolved_seed())
+        duration = max(0.08, min(600.0, float(request.duration or 30.0)))
+        lyrics = "" if request.instrumental else self.structured_lyrics(request.lyrics)
+        language = (request.language or "auto") if lyrics else "zxx"
+
+        argv = [
+            str(self.binary),
+            "--task",
+            "gen",
+            "--family",
+            "ace_music",
+            "--model",
+            str(self.model),
+            "--backend",
+            device_backend(self.ctx.device),
+            "--text",
+            self.composed_caption(request),
+        ]
+        if lyrics:
+            argv.extend(["--request-option", f"lyrics={lyrics}"])
+        argv.extend(
+            [
+                "--request-option",
+                f"duration_sec={duration:g}",
+                "--request-option",
+                f"language={language}",
+                "--request-option",
+                f"num_inference_steps={steps}",
+                "--seed",
+                str(seed),
+            ]
+        )
+        if profile == "low_memory" or self.ctx.options.get("gpu_offload"):
+            argv.extend(["--session-option", "mem_saver_level=1"])
+        else:
+            argv.extend(["--session-option", "perf_mode=cuda_perf"])
+        argv.extend(["--out", str(output)])
+        threads = int(self.ctx.options.get("cpu_threads") or 0)
+        if threads > 0:
+            argv.extend(["--threads", str(threads)])
+
+        self.progress(None, "Generating with audio.cpp")
+        self._run(argv, timeout=60 * 60)
+        self.check_cancel()
+
+        if not output.is_file() or output.stat().st_size == 0:
+            raise EngineError(
+                "audiocpp_cli finished without writing audio; check the runtime log for "
+                "a missing or corrupt ACE Music GGUF."
+            )
+        self.progress(1.0, "Audio ready")
+        return EngineOutput(
+            audio_paths=[output],
+            sample_rate=48000,
+            seeds=[seed],
+            extra={"engine": "audio.cpp", "family": "ace_music", "model": self.model.name},
+        )
 
 
 class MiniMaxMusic3Engine(NativeEngineMixin, BaseEngine):
