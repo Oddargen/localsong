@@ -40,6 +40,7 @@ FAMILY_DIRS = {
     "heartmula": "heartmula",
     "minimax": "minimax",
     "ace_music": "ace-music",
+    "moss_soundeffect": "moss-soundeffect",
     "stable_audio": "stable-audio-3",
     "yue": "yue2",
     "musicgen": "musicgen",

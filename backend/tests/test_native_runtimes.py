@@ -15,7 +15,7 @@ import pytest
 
 from localsong import installer, registry
 from localsong.engines import create_engine
-from localsong.engines.audiocpp import AceMusicEngine, MiniMaxMusic3Engine
+from localsong.engines.audiocpp import AceMusicEngine, MiniMaxMusic3Engine, MossSoundEffectEngine
 from localsong.engines.base import EngineContext, EngineError, GenerationRequest, RuntimeMissing
 from localsong.engines import native
 from localsong.engines.native import clear_cache, find_binaries
@@ -62,6 +62,13 @@ def test_gguf_entries_now_use_their_native_runtime() -> None:
     assert ace_music.runtime_label == "audio.cpp"
     assert registry.adapter_available(ace_music)
 
+    moss = registry.get_spec("moss-soundeffect-v2-gguf-q8")
+    assert moss.engine == "moss_soundeffect_gguf"
+    assert moss.runtime_binaries == ("audiocpp_cli",)
+    assert moss.runtime_env == "LOCALSONG_AUDIOCPP"
+    assert moss.runtime_label == "audio.cpp"
+    assert registry.adapter_available(moss)
+
 
 def test_gguf_entries_name_the_recipe_that_installs_the_runtime() -> None:
     assert installer.recipe_for_spec(registry.get_spec("minimax-music3-gguf-q8")) == "audiocpp"
@@ -71,6 +78,14 @@ def test_gguf_entries_name_the_recipe_that_installs_the_runtime() -> None:
     )
     assert (
         installer.recipe_for_spec(registry.get_spec("ace-music-v1-flash-gguf-q4"))
+        == "audiocpp"
+    )
+    assert (
+        installer.recipe_for_spec(registry.get_spec("moss-soundeffect-v2-gguf-q8"))
+        == "audiocpp"
+    )
+    assert (
+        installer.recipe_for_spec(registry.get_spec("moss-soundeffect-v2-gguf-bf16"))
         == "audiocpp"
     )
     assert (
@@ -85,6 +100,8 @@ def test_gguf_entry_sizes_match_their_components() -> None:
         "minimax-music3-gguf-q8",
         "ace-music-v1-flash-gguf-q8",
         "ace-music-v1-flash-gguf-q4",
+        "moss-soundeffect-v2-gguf-q8",
+        "moss-soundeffect-v2-gguf-bf16",
         "stable-audio-3-small-music-gguf-q8",
     ):
         spec = registry.get_spec(model_id)
@@ -458,6 +475,92 @@ def test_ace_music_engine_sends_instrumental_language_and_mem_saver(
     assert "num_inference_steps=10" in argv
     assert "mem_saver_level=1" in argv
     assert "perf_mode=cuda_perf" not in argv
+
+
+# -- MOSS-SoundEffect v2 on audio.cpp ----------------------------------------
+
+
+def _moss_context(tmp_path: Path) -> EngineContext:
+    root = tmp_path / "models" / "moss-soundeffect"
+    folder = root / "MOSS-SoundEffect-v2-GGUF"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "moss-soundeffect-v2-q8_0.gguf").write_bytes(b"stub")
+    return EngineContext(
+        spec=registry.get_spec("moss-soundeffect-v2-gguf-q8"),
+        family_root=root,
+        work_dir=tmp_path / "work",
+        layout=_layout(tmp_path),
+        device="cpu",
+        profile="balanced",
+    )
+
+
+def test_moss_engine_requires_the_runtime_and_the_gguf(tmp_path: Path, monkeypatch) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    ctx = _moss_context(tmp_path)
+    (Path(ctx.family_root) / "MOSS-SoundEffect-v2-GGUF" / "moss-soundeffect-v2-q8_0.gguf").unlink()
+    engine = create_engine(ctx)
+    assert isinstance(engine, MossSoundEffectEngine)
+
+    with pytest.raises(EngineError) as caught:
+        engine.load()
+    assert "moss-soundeffect-v2-q8_0.gguf" in str(caught.value)
+
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", "")
+    clear_cache()
+    ok, reason = engine.runtime_available()
+    assert not ok
+    assert "audio.cpp" in reason
+    with pytest.raises(RuntimeMissing):
+        engine.load()
+
+
+def test_moss_engine_builds_the_documented_cli(tmp_path: Path, monkeypatch) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    engine = create_engine(_moss_context(tmp_path))
+    engine.load()
+
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], timeout: float) -> str:
+        calls.append([str(part) for part in argv])
+        Path(argv[argv.index("--out") + 1]).write_bytes(b"RIFF0000WAVE")
+        return ""
+
+    engine._run = fake_run  # type: ignore[assignment]
+
+    output = engine.generate(
+        GenerationRequest(
+            prompt="Steady rain on a wooden roof, distant thunder",
+            duration=12.5,
+            steps=50,
+            guidance_scale=3.5,
+            seed=9,
+            instrumental=True,
+        )
+    )
+
+    argv = calls[0]
+    assert argv[1:3] == ["--task", "gen"]
+    assert argv[argv.index("--family") + 1] == "moss_soundeffect"
+    assert argv[argv.index("--model") + 1].endswith("moss-soundeffect-v2-q8_0.gguf")
+    assert argv[argv.index("--backend") + 1] == "cpu"
+    assert argv[argv.index("--text") + 1].startswith("Steady rain on a wooden roof")
+    assert "duration_sec=12.5" in argv
+    assert "num_steps=50" in argv
+    assert "guidance_scale=3.5" in argv
+    assert "seed=9" in argv
+    assert output.sample_rate == 48000
+    assert output.extra["model"] == "moss-soundeffect-v2-q8_0.gguf"
+
+    calls.clear()
+    engine.generate(GenerationRequest(prompt="dog barking", duration=60, instrumental=True))
+    assert "duration_sec=30" in calls[0]
+    assert "num_steps=100" in calls[0]
 
 
 # -- Stable Audio 3 on sa3.cpp ----------------------------------------------

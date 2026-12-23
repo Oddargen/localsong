@@ -138,6 +138,7 @@ FAMILY_LABELS = {
     "heartmula": "HeartMuLa",
     "minimax": "MiniMax Music 3",
     "ace_music": "ACE Music V1 Flash",
+    "moss_soundeffect": "MOSS-SoundEffect v2",
     "stable_audio": "Stable Audio 3",
     "yue": "YuE2",
     "musicgen": "MusicGen",
@@ -166,6 +167,11 @@ FAMILY_NOTES = {
         "ACE Music V1 Flash: up to ten minutes of 48 kHz stereo songs with vocals in 30 "
         "languages, or instrumentals. The self-contained GGUF packages run on the "
         "audio.cpp GGML runtime."
+    ),
+    "moss_soundeffect": (
+        "MOSS-SoundEffect v2: text-to-sound-effect model for ambience, urban scenes, "
+        "creatures and human actions from English or Chinese descriptions, up to 30 "
+        "seconds at 48 kHz mono. The GGUF packages run on the audio.cpp GGML runtime."
     ),
     "stable_audio": (
         "Stable Audio 3 Small from Stability AI: a 0.5B music DiT with a T5Gemma "
@@ -620,6 +626,9 @@ MINIMAX_CARD = "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
 MINIMAX_GGUF = "audio-cpp/MiniMax-Music3-GGUF"
 ACE_MUSIC_CARD = "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash"
 ACE_MUSIC_GGUF = "audio-cpp/ACE-Music-V1-Flash-GGUF"
+MOSS_SFX_CARD = "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
+MOSS_SFX_GGUF = "audio-cpp/audio.cpp-gguf"
+MOSS_SFX_PREFIX = "MOSS-SoundEffect-v2-GGUF"
 ACE_MUSIC_CAPABILITIES: tuple[Capability, ...] = (
     "text2music",
     "lyrics",
@@ -722,6 +731,91 @@ ACE_MUSIC_SPECS: tuple[ModelSpec, ...] = (
             "Runs on the audio.cpp GGML runtime (audiocpp_cli --family ace_music). "
             "Use this package on 8 GB GPUs; Q8_0 is the better choice when memory allows. "
             "Covers the model's 30 sung languages; Bengali is not one of them."
+        ),
+    ),
+)
+
+MOSS_SFX_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="moss-soundeffect-v2-gguf-q8",
+        display_name="MOSS-SoundEffect v2 GGUF (Q8_0)",
+        description=(
+            "Text-to-sound-effect model: generates ambience, urban scenes, creatures and "
+            "human actions from English or Chinese descriptions, up to 30 seconds at "
+            "48 kHz mono. Q8_0 package for audio.cpp."
+        ),
+        family="moss_soundeffect",
+        engine="moss_soundeffect_gguf",
+        repo_id=MOSS_SFX_GGUF,
+        approx_size_gb=4.0,
+        license="Apache-2.0",
+        license_url=MOSS_SFX_CARD,
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=12,
+        min_vram_gb=10,
+        recommended_vram_gb=12,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                MOSS_SFX_GGUF,
+                ".",
+                4.0,
+                "MOSS-SoundEffect v2 (Q8_0, self-contained)",
+                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
+                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
+            ),
+        ),
+        quality_rank=84,
+        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
+        notes=(
+            "Generates sound effects, not songs or vocals. Runs on the audio.cpp GGML "
+            "runtime (audiocpp_cli --family moss_soundeffect). Prompts are English or "
+            "Chinese; duration is capped at 30 seconds."
+        ),
+    ),
+    ModelSpec(
+        id="moss-soundeffect-v2-gguf-bf16",
+        display_name="MOSS-SoundEffect v2 GGUF (BF16)",
+        description=(
+            "Full-precision BF16 package of MOSS-SoundEffect v2: same text-to-sound "
+            "effect model up to 30 seconds at 48 kHz mono, with higher memory use than "
+            "Q8_0."
+        ),
+        family="moss_soundeffect",
+        engine="moss_soundeffect_gguf",
+        repo_id=MOSS_SFX_GGUF,
+        approx_size_gb=6.63,
+        license="Apache-2.0",
+        license_url=MOSS_SFX_CARD,
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=16,
+        min_vram_gb=12,
+        recommended_vram_gb=16,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                MOSS_SFX_GGUF,
+                ".",
+                6.63,
+                "MOSS-SoundEffect v2 (BF16, self-contained)",
+                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
+                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
+            ),
+        ),
+        quality_rank=86,
+        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
+        notes=(
+            "Generates sound effects, not songs or vocals. BF16 uses about 11.3 GB of "
+            "VRAM on CUDA; prefer Q8_0 if memory is tighter. Duration is capped at 30 "
+            "seconds."
         ),
     ),
 )
@@ -1282,6 +1376,7 @@ SPECS: tuple[ModelSpec, ...] = (
     *ACE_SPECS,
     *ACE_GGUF_SPECS,
     *ACE_MUSIC_SPECS,
+    *MOSS_SFX_SPECS,
     *CATALOGUE_SPECS,
     *HEART_SPECS,
     *YUE_SPECS,

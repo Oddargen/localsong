@@ -33,6 +33,7 @@ RUNTIME_ENV = {
     "acestep_gguf": "LOCALSONG_ACESTEP_CPP",
     "ace_music_gguf": "LOCALSONG_AUDIOCPP",
     "minimax_gguf": "LOCALSONG_AUDIOCPP",
+    "moss_soundeffect_gguf": "LOCALSONG_AUDIOCPP",
     "stable_audio_gguf": "LOCALSONG_SA3_CPP",
 }
 
@@ -40,6 +41,7 @@ RUNTIME_LABELS = {
     "acestep_gguf": "acestep.cpp",
     "ace_music_gguf": "audio.cpp",
     "minimax_gguf": "audio.cpp",
+    "moss_soundeffect_gguf": "audio.cpp",
     "stable_audio_gguf": "sa3.cpp",
 }
 
@@ -48,6 +50,7 @@ RUNTIME_RECIPES = {
     "acestep_gguf": "acestep_cpp",
     "ace_music_gguf": "audiocpp",
     "minimax_gguf": "audiocpp",
+    "moss_soundeffect_gguf": "audiocpp",
     "stable_audio_gguf": "sa3_cpp",
 }
 

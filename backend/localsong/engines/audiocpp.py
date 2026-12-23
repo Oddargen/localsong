@@ -1,4 +1,4 @@
-"""MiniMax Music 3 and ACE Music V1 Flash through the `audio.cpp` runtime.
+"""MiniMax Music 3, ACE Music V1 Flash and MOSS-SoundEffect v2 through `audio.cpp`.
 
 MiniMax is a component package (language model, flow transformer, RVQ depth
 decoder, condition encoder, vocoder, tokenizer and configs) driven with
@@ -47,6 +47,132 @@ COMPONENTS = {
 
 STEP_PROFILES = {"high": 40, "balanced": 30, "low_memory": 20}
 GUIDANCE_PROFILES = {"high": 2.0, "balanced": 1.7, "low_memory": 1.7}
+
+
+class MossSoundEffectEngine(NativeEngineMixin, BaseEngine):
+    """MOSS-SoundEffect v2 from a self-contained GGUF on audio.cpp."""
+
+    family = "moss_soundeffect_gguf"
+
+    def __init__(self, ctx) -> None:
+        super().__init__(ctx)
+        self.root = Path(ctx.family_root)
+        self.binary: Path | None = None
+        self.model: Path | None = None
+
+    def runtime_available(self) -> tuple[bool, str]:
+        found = find_binaries(runtime_env(self.family), self.spec.runtime_binaries)
+        missing = [name for name in self.spec.runtime_binaries if name not in found]
+        if missing:
+            return False, (
+                f"audio.cpp is not installed (missing {', '.join(missing)}). Install it "
+                "from Settings → Backend packages, or set LOCALSONG_AUDIOCPP to the "
+                "extracted audio.cpp folder."
+            )
+        return True, ""
+
+    def load(self) -> None:
+        ok, message = self.runtime_available()
+        if not ok:
+            raise RuntimeMissing(message)
+        self.binary = find_binaries(
+            runtime_env(self.family), self.spec.runtime_binaries
+        )[self.spec.runtime_binaries[0]]
+        self.model = self._select_model()
+        if self.model is None:
+            expected = ", ".join(
+                pattern for component in self.spec.components for pattern in component.patterns
+            ) or "moss-soundeffect-v2-*.gguf"
+            raise EngineError(
+                f"The MOSS-SoundEffect v2 GGUF file is missing from {self.root} "
+                f"(expected {expected}). Download it from the Models page first."
+            )
+        self.progress(None, f"Using {self.model.name}")
+        self._loaded = True
+        self._loaded_at = time.time()
+
+    def unload(self) -> None:
+        self.binary = None
+        self.model = None
+        self._loaded = False
+
+    def _select_model(self) -> Path | None:
+        for component in self.spec.components:
+            for pattern in component.patterns:
+                candidate = self.root / pattern
+                if candidate.is_file():
+                    return candidate
+        candidates = sorted(self.root.rglob("moss-soundeffect-v2-*.gguf"))
+        if candidates:
+            return sorted(candidates, key=lambda path: _rank(path.name))[0]
+        return None
+
+    def generate(self, request: GenerationRequest) -> EngineOutput:
+        if not self._loaded:
+            self.load()
+        self.validate(request)
+        self.check_cancel()
+
+        assert self.binary is not None and self.model is not None
+        job_dir = self.ctx.work_dir / f"moss-sfx-{uuid.uuid4().hex[:8]}"
+        job_dir.mkdir(parents=True, exist_ok=True)
+        output = job_dir / "sound-effect.wav"
+
+        steps = int(request.steps or 100)
+        guidance = float(
+            request.guidance_scale if request.guidance_scale is not None else 4.0
+        )
+        seed = int(request.resolved_seed())
+        duration = max(0.1, min(30.0, float(request.duration or 10.0)))
+        duration = round(duration, 1)
+
+        argv = [
+            str(self.binary),
+            "--task",
+            "gen",
+            "--family",
+            "moss_soundeffect",
+            "--model",
+            str(self.model),
+            "--backend",
+            device_backend(self.ctx.device),
+            "--text",
+            self.composed_caption(request),
+            "--request-option",
+            f"duration_sec={duration:g}",
+            "--request-option",
+            f"num_steps={steps}",
+            "--request-option",
+            f"guidance_scale={guidance:g}",
+            "--request-option",
+            f"seed={seed}",
+            "--out",
+            str(output),
+        ]
+        threads = int(self.ctx.options.get("cpu_threads") or 0)
+        if threads > 0:
+            argv.extend(["--threads", str(threads)])
+
+        self.progress(None, "Generating sound effect with audio.cpp")
+        self._run(argv, timeout=60 * 45)
+        self.check_cancel()
+
+        if not output.is_file() or output.stat().st_size == 0:
+            raise EngineError(
+                "audiocpp_cli finished without writing audio; check the runtime log for "
+                "a missing or corrupt MOSS-SoundEffect v2 GGUF."
+            )
+        self.progress(1.0, "Sound effect ready")
+        return EngineOutput(
+            audio_paths=[output],
+            sample_rate=48000,
+            seeds=[seed],
+            extra={
+                "engine": "audio.cpp",
+                "family": "moss_soundeffect",
+                "model": self.model.name,
+            },
+        )
 
 
 ACE_MUSIC_STEPS = {"high": 15, "balanced": 15, "low_memory": 10}

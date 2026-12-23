@@ -57,6 +57,8 @@ def test_gguf_components_download_only_their_files() -> None:
         "ace-music-v1-flash-gguf-q8",
         "ace-music-v1-flash-gguf-q4",
         "minimax-music3-gguf-q8",
+        "moss-soundeffect-v2-gguf-q8",
+        "moss-soundeffect-v2-gguf-bf16",
         "stable-audio-3-small-music-gguf-q8",
     ):
         spec = registry.get_spec(model_id)
