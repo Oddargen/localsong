@@ -4,7 +4,7 @@ GGUF music checkpoints are not loaded by Python. Each family is executed by a
 separate open-source C++/GGML program:
 
 * `acestep.cpp`  - `ace-lm` + `ace-synth` for ACE-Step 1.5,
-* `audio.cpp`    - `audiocpp_cli` for MiniMax Music 3 (and others),
+* `audio.cpp`    - `audiocpp_cli` for ACE Music V1 Flash, MiniMax Music 3 (and others),
 * `sa3.cpp`      - `sa3-generate` for Stable Audio 3.
 
 This module locates those executables and runs them with cancellation and a
@@ -31,6 +31,7 @@ THIRD_PARTY = ROOT / "third_party"
 # family -> environment variable naming the checkout / build folder
 RUNTIME_ENV = {
     "acestep_gguf": "LOCALSONG_ACESTEP_CPP",
+    "ace_music_gguf": "LOCALSONG_AUDIOCPP",
     "minimax_gguf": "LOCALSONG_AUDIOCPP",
     "moss_soundeffect_gguf": "LOCALSONG_AUDIOCPP",
     "stable_audio_gguf": "LOCALSONG_SA3_CPP",
@@ -38,6 +39,7 @@ RUNTIME_ENV = {
 
 RUNTIME_LABELS = {
     "acestep_gguf": "acestep.cpp",
+    "ace_music_gguf": "audio.cpp",
     "minimax_gguf": "audio.cpp",
     "moss_soundeffect_gguf": "audio.cpp",
     "stable_audio_gguf": "sa3.cpp",
@@ -46,6 +48,7 @@ RUNTIME_LABELS = {
 # Install recipe that provides each runtime.
 RUNTIME_RECIPES = {
     "acestep_gguf": "acestep_cpp",
+    "ace_music_gguf": "audiocpp",
     "minimax_gguf": "audiocpp",
     "moss_soundeffect_gguf": "audiocpp",
     "stable_audio_gguf": "sa3_cpp",

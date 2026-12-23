@@ -15,7 +15,7 @@ import pytest
 
 from localsong import installer, registry
 from localsong.engines import create_engine
-from localsong.engines.audiocpp import MiniMaxMusic3Engine, MossSoundEffectEngine
+from localsong.engines.audiocpp import AceMusicEngine, MiniMaxMusic3Engine, MossSoundEffectEngine
 from localsong.engines.base import EngineContext, EngineError, GenerationRequest, RuntimeMissing
 from localsong.engines import native
 from localsong.engines.native import clear_cache, find_binaries
@@ -55,6 +55,13 @@ def test_gguf_entries_now_use_their_native_runtime() -> None:
     assert registry.adapter_available(minimax)
     assert registry.adapter_available(stable)
 
+    ace_music = registry.get_spec("ace-music-v1-flash-gguf-q8")
+    assert ace_music.engine == "ace_music_gguf"
+    assert ace_music.runtime_binaries == ("audiocpp_cli",)
+    assert ace_music.runtime_env == "LOCALSONG_AUDIOCPP"
+    assert ace_music.runtime_label == "audio.cpp"
+    assert registry.adapter_available(ace_music)
+
     moss = registry.get_spec("moss-soundeffect-v2-gguf-q8")
     assert moss.engine == "moss_soundeffect_gguf"
     assert moss.runtime_binaries == ("audiocpp_cli",)
@@ -65,6 +72,14 @@ def test_gguf_entries_now_use_their_native_runtime() -> None:
 
 def test_gguf_entries_name_the_recipe_that_installs_the_runtime() -> None:
     assert installer.recipe_for_spec(registry.get_spec("minimax-music3-gguf-q8")) == "audiocpp"
+    assert (
+        installer.recipe_for_spec(registry.get_spec("ace-music-v1-flash-gguf-q8"))
+        == "audiocpp"
+    )
+    assert (
+        installer.recipe_for_spec(registry.get_spec("ace-music-v1-flash-gguf-q4"))
+        == "audiocpp"
+    )
     assert (
         installer.recipe_for_spec(registry.get_spec("moss-soundeffect-v2-gguf-q8"))
         == "audiocpp"
@@ -83,6 +98,8 @@ def test_gguf_entries_name_the_recipe_that_installs_the_runtime() -> None:
 def test_gguf_entry_sizes_match_their_components() -> None:
     for model_id in (
         "minimax-music3-gguf-q8",
+        "ace-music-v1-flash-gguf-q8",
+        "ace-music-v1-flash-gguf-q4",
         "moss-soundeffect-v2-gguf-q8",
         "moss-soundeffect-v2-gguf-bf16",
         "stable-audio-3-small-music-gguf-q8",
@@ -348,6 +365,116 @@ def test_native_runner_reports_the_child_stderr_on_failure(tmp_path: Path) -> No
 
     assert "exit 3" in str(caught.value)
     assert "model file is corrupt" in str(caught.value)
+
+
+# -- ACE Music V1 Flash on audio.cpp ----------------------------------------
+
+
+def _ace_music_context(tmp_path: Path, profile: str = "balanced") -> EngineContext:
+    root = tmp_path / "models" / "ace-music"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "ace-music-v1-flash-q8_0.gguf").write_bytes(b"stub")
+    return EngineContext(
+        spec=registry.get_spec("ace-music-v1-flash-gguf-q8"),
+        family_root=root,
+        work_dir=tmp_path / "work",
+        layout=_layout(tmp_path),
+        device="cpu",
+        profile=profile,
+    )
+
+
+def test_ace_music_engine_requires_the_runtime_and_the_gguf(tmp_path: Path, monkeypatch) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    ctx = _ace_music_context(tmp_path)
+    (Path(ctx.family_root) / "ace-music-v1-flash-q8_0.gguf").unlink()
+    engine = create_engine(ctx)
+    assert isinstance(engine, AceMusicEngine)
+
+    with pytest.raises(EngineError) as caught:
+        engine.load()
+    assert "ace-music-v1-flash-q8_0.gguf" in str(caught.value)
+
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", "")
+    clear_cache()
+    ok, reason = engine.runtime_available()
+    assert not ok
+    assert "audio.cpp" in reason
+    with pytest.raises(RuntimeMissing):
+        engine.load()
+
+
+def test_ace_music_engine_builds_the_documented_cli(tmp_path: Path, monkeypatch) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    engine = create_engine(_ace_music_context(tmp_path))
+    engine.load()
+
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], timeout: float) -> str:
+        calls.append([str(part) for part in argv])
+        Path(argv[argv.index("--out") + 1]).write_bytes(b"RIFF0000WAVE")
+        return ""
+
+    engine._run = fake_run  # type: ignore[assignment]
+
+    output = engine.generate(
+        GenerationRequest(
+            prompt="bright synth pop",
+            genres=["synth pop"],
+            lyrics="[verse]\ncity lights",
+            duration=45,
+            language="en",
+            seed=7,
+        )
+    )
+
+    argv = calls[0]
+    assert argv[1:3] == ["--task", "gen"]
+    assert argv[argv.index("--family") + 1] == "ace_music"
+    assert argv[argv.index("--model") + 1].endswith("ace-music-v1-flash-q8_0.gguf")
+    assert argv[argv.index("--backend") + 1] == "cpu"
+    assert argv[argv.index("--text") + 1].startswith("bright synth pop")
+    assert "lyrics=[verse]\ncity lights" in argv
+    assert "duration_sec=45" in argv
+    assert "language=en" in argv
+    assert "num_inference_steps=15" in argv
+    assert argv[argv.index("--seed") + 1] == "7"
+    assert "perf_mode=cuda_perf" in argv
+    assert output.sample_rate == 48000
+    assert output.extra["model"] == "ace-music-v1-flash-q8_0.gguf"
+
+
+def test_ace_music_engine_sends_instrumental_language_and_mem_saver(
+    tmp_path: Path, monkeypatch
+) -> None:
+    folder = _stub_binary(tmp_path, "audiocpp_cli")
+    monkeypatch.setenv("LOCALSONG_AUDIOCPP", str(folder))
+    clear_cache()
+    engine = create_engine(_ace_music_context(tmp_path, profile="low_memory"))
+    engine.load()
+
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], timeout: float) -> str:
+        calls.append([str(part) for part in argv])
+        Path(argv[argv.index("--out") + 1]).write_bytes(b"RIFF0000WAVE")
+        return ""
+
+    engine._run = fake_run  # type: ignore[assignment]
+
+    engine.generate(GenerationRequest(prompt="piano trio", instrumental=True, duration=30))
+
+    argv = calls[0]
+    assert not any(part.startswith("lyrics=") for part in argv)
+    assert "language=zxx" in argv
+    assert "num_inference_steps=10" in argv
+    assert "mem_saver_level=1" in argv
+    assert "perf_mode=cuda_perf" not in argv
 
 
 # -- MOSS-SoundEffect v2 on audio.cpp ----------------------------------------

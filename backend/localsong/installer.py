@@ -240,6 +240,7 @@ FAMILY_BACKENDS: dict[str, str] = {
 # Families whose adapter is one of the native runtimes above.
 ENGINE_BACKENDS: dict[str, str] = {
     "acestep_gguf": "acestep_cpp",
+    "ace_music_gguf": "audiocpp",
     "minimax_gguf": "audiocpp",
     "moss_soundeffect_gguf": "audiocpp",
     "stable_audio_gguf": "sa3_cpp",
@@ -416,6 +417,10 @@ def plan(key: str) -> list[Step]:
             steps.extend(plan("torch"))
         extra = ("--no-deps",) if key == "acestep" else ()
         steps.append(Command((PYTHON, "-m", "pip", "install", *extra, "-e", str(target))))
+        if key == "acestep":
+            # ACE-Step's own package is installed with --no-deps; the vocals LoRA
+            # needs PEFT, which is an optional import for the full-song path.
+            steps.append(Command((PYTHON, "-m", "pip", "install", "peft>=0.18.0")))
         return steps
 
     for package in recipe.packages:

@@ -100,6 +100,10 @@ class ModelSpec:
     # Native executables this family needs instead of importable packages
     # (GGUF checkpoints run on acestep.cpp, not PyTorch).
     runtime_binaries: tuple[str, ...] = ()
+    # Adapter checkpoints: folder of the base checkpoint to initialise and the
+    # subfolder holding adapter_model.safetensors / adapter_config.json.
+    base_checkpoint: str = ""
+    lora_folder: str = ""
 
     @property
     def family_label(self) -> str:
@@ -133,6 +137,7 @@ FAMILY_LABELS = {
     "acestep_v1": "ACE-Step v1",
     "heartmula": "HeartMuLa",
     "minimax": "MiniMax Music 3",
+    "ace_music": "ACE Music V1 Flash",
     "moss_soundeffect": "MOSS-SoundEffect v2",
     "stable_audio": "Stable Audio 3",
     "yue": "YuE2",
@@ -157,6 +162,11 @@ FAMILY_NOTES = {
         "MiniMax Music 3: lyrics-conditioned full songs up to five minutes. The GGUF "
         "package runs on the audio.cpp GGML runtime; the original diffusers checkpoint "
         "is catalogued but has no adapter here."
+    ),
+    "ace_music": (
+        "ACE Music V1 Flash: up to ten minutes of 48 kHz stereo songs with vocals in 30 "
+        "languages, or instrumentals. The self-contained GGUF packages run on the "
+        "audio.cpp GGML runtime."
     ),
     "moss_soundeffect": (
         "MOSS-SoundEffect v2: text-to-sound-effect model for ambience, urban scenes, "
@@ -414,6 +424,67 @@ ACE_SPECS: tuple[ModelSpec, ...] = (
         license_note="Code and weights MIT.",
         tasks=("text2music", "extract", "lego", "complete", "repaint", "cover"),
     ),
+    ModelSpec(
+        id="acestep-v15-vocals-lora",
+        display_name="ACE-Step 1.5 Vocals LoRA (a cappella)",
+        family="acestep",
+        engine="acestep",
+        description=(
+            "Vocals-only generator: the 2B Base checkpoint with the TTS-AGI vocals LoRA, "
+            "which makes ACE-Step sing unaccompanied when the prompt describes only a "
+            "voice. Works with the model's multilingual lyrics, including Bengali (bn)."
+        ),
+        repo_id="TTS-AGI/acestep-vocals-lora",
+        approx_size_gb=14.25,
+        license="Apache-2.0",
+        license_url="https://huggingface.co/TTS-AGI/acestep-vocals-lora",
+        capabilities=(
+            "text2music",
+            "lyrics",
+            "vocals",
+            "multilingual",
+            "genre_control",
+            "duration_control",
+        ),
+        min_ram_gb=16,
+        min_vram_gb=6,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="acestep",
+        runtime_modules=("acestep", "torch", "transformers", "peft"),
+        components=(
+            Component(
+                ACE_CORE,
+                ".",
+                9.4,
+                "Core bundle (VAE, text encoder, LM)",
+                provides=("vae", "Qwen3-Embedding-0.6B"),
+            ),
+            Component("ACE-Music/acestep-v15-base", "acestep-v15-base", 4.5, "2B Base DiT"),
+            Component(
+                "TTS-AGI/acestep-vocals-lora",
+                "vocals-lora",
+                0.35,
+                "Vocals-only LoRA adapter",
+                provides=("adapter_model.safetensors", "adapter_config.json"),
+                patterns=("adapter_model.safetensors", "adapter_config.json"),
+            ),
+        ),
+        quality_rank=89,
+        license_note=(
+            "LoRA and base weights Apache-2.0. The adapter was trained on synthetic "
+            "LeVo 2 vocals, not recordings of a real singer."
+        ),
+        notes=(
+            "Generates unaccompanied sung vocals (a cappella). Select Bengali (bn) or "
+            "another ACE-Step language for the lyrics; the LoRA removes most "
+            "accompaniment without touching diction. Defaults to 50 steps and guidance "
+            "7.0 on the CFG Base checkpoint, with dcw disabled."
+        ),
+        base_checkpoint="acestep-v15-base",
+        lora_folder="vocals-lora",
+    ),
 )
 
 # GGUF suite published for the acestep.cpp GGML runtime. The repository holds
@@ -553,13 +624,201 @@ ACE_GGUF_SPECS: tuple[ModelSpec, ...] = (
 # hardware figures, which are marked as such in the notes.
 MINIMAX_CARD = "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
 MINIMAX_GGUF = "audio-cpp/MiniMax-Music3-GGUF"
+ACE_MUSIC_CARD = "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash"
+ACE_MUSIC_GGUF = "audio-cpp/ACE-Music-V1-Flash-GGUF"
 MOSS_SFX_CARD = "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
 MOSS_SFX_GGUF = "audio-cpp/audio.cpp-gguf"
 MOSS_SFX_PREFIX = "MOSS-SoundEffect-v2-GGUF"
+ACE_MUSIC_CAPABILITIES: tuple[Capability, ...] = (
+    "text2music",
+    "lyrics",
+    "vocals",
+    "instrumental",
+    "multilingual",
+    "genre_control",
+    "duration_control",
+)
 ACE_V1_REPO = "ACE-Music/ACE-Step-v1-3.5B"
 SA3_REPO = "stabilityai/stable-audio-3-small-music"
 SA3_GGUF = "thepatch/stable-audio-3-small-music-GGUF"
 SA3_T5_GGUF = "thepatch/t5gemma-b-b-ul2-GGUF"
+
+ACE_MUSIC_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="ace-music-v1-flash-gguf-q8",
+        display_name="ACE Music V1 Flash GGUF (Q8_0)",
+        family="ace_music",
+        engine="ace_music_gguf",
+        description=(
+            "ACE Music V1 Flash as a self-contained GGUF: looped language model, text "
+            "encoders, DiT and stereo waveform decoder in one file. Full songs up to ten "
+            "minutes in 30 languages, or instrumentals, at 48 kHz stereo."
+        ),
+        repo_id=ACE_MUSIC_GGUF,
+        approx_size_gb=6.77,
+        license="ACE Music v1 Flash Community Licence",
+        license_url=ACE_MUSIC_CARD + "/blob/main/LICENSE",
+        capabilities=ACE_MUSIC_CAPABILITIES,
+        min_ram_gb=16,
+        min_vram_gb=8,
+        recommended_vram_gb=10,
+        cpu_supported=True,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                ACE_MUSIC_GGUF,
+                ".",
+                6.77,
+                "ACE Music V1 Flash (Q8_0, self-contained)",
+                provides=("ace-music-v1-flash-q8_0.gguf",),
+                patterns=("ace-music-v1-flash-q8_0.gguf",),
+            ),
+        ),
+        quality_rank=96,
+        license_note=(
+            "Weights use the ACE Music v1 Flash Community Licence, not Apache-2.0: "
+            "visible ACE Music attribution is required and commercial or "
+            "music-generation-service terms apply. The runtime code is Apache-2.0."
+        ),
+        notes=(
+            "Runs on the audio.cpp GGML runtime (audiocpp_cli --family ace_music). "
+            "Install audio.cpp from Settings → Backend packages, then generate here. "
+            "Covers the model's 30 sung languages; Bengali is not one of them. Q8_0 is "
+            "the recommended package for lyric coverage."
+        ),
+    ),
+    ModelSpec(
+        id="ace-music-v1-flash-gguf-q4",
+        display_name="ACE Music V1 Flash GGUF (Q4_0)",
+        family="ace_music",
+        engine="ace_music_gguf",
+        description=(
+            "Smaller Q4_0 package of ACE Music V1 Flash: the same self-contained song "
+            "model in 4.89 GB, with lower memory use than Q8_0 and slightly weaker "
+            "lyric recall."
+        ),
+        repo_id=ACE_MUSIC_GGUF,
+        approx_size_gb=4.89,
+        license="ACE Music v1 Flash Community Licence",
+        license_url=ACE_MUSIC_CARD + "/blob/main/LICENSE",
+        capabilities=ACE_MUSIC_CAPABILITIES,
+        min_ram_gb=12,
+        min_vram_gb=6,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                ACE_MUSIC_GGUF,
+                ".",
+                4.89,
+                "ACE Music V1 Flash (Q4_0, self-contained)",
+                provides=("ace-music-v1-flash-q4_0.gguf",),
+                patterns=("ace-music-v1-flash-q4_0.gguf",),
+            ),
+        ),
+        quality_rank=92,
+        license_note=(
+            "Weights use the ACE Music v1 Flash Community Licence, not Apache-2.0: "
+            "visible ACE Music attribution is required and commercial or "
+            "music-generation-service terms apply. The runtime code is Apache-2.0."
+        ),
+        notes=(
+            "Runs on the audio.cpp GGML runtime (audiocpp_cli --family ace_music). "
+            "Use this package on 8 GB GPUs; Q8_0 is the better choice when memory allows. "
+            "Covers the model's 30 sung languages; Bengali is not one of them."
+        ),
+    ),
+)
+
+MOSS_SFX_SPECS: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        id="moss-soundeffect-v2-gguf-q8",
+        display_name="MOSS-SoundEffect v2 GGUF (Q8_0)",
+        description=(
+            "Text-to-sound-effect model: generates ambience, urban scenes, creatures and "
+            "human actions from English or Chinese descriptions, up to 30 seconds at "
+            "48 kHz mono. Q8_0 package for audio.cpp."
+        ),
+        family="moss_soundeffect",
+        engine="moss_soundeffect_gguf",
+        repo_id=MOSS_SFX_GGUF,
+        approx_size_gb=4.0,
+        license="Apache-2.0",
+        license_url=MOSS_SFX_CARD,
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=12,
+        min_vram_gb=10,
+        recommended_vram_gb=12,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                MOSS_SFX_GGUF,
+                ".",
+                4.0,
+                "MOSS-SoundEffect v2 (Q8_0, self-contained)",
+                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
+                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
+            ),
+        ),
+        quality_rank=84,
+        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
+        notes=(
+            "Generates sound effects, not songs or vocals. Runs on the audio.cpp GGML "
+            "runtime (audiocpp_cli --family moss_soundeffect). Prompts are English or "
+            "Chinese; duration is capped at 30 seconds."
+        ),
+    ),
+    ModelSpec(
+        id="moss-soundeffect-v2-gguf-bf16",
+        display_name="MOSS-SoundEffect v2 GGUF (BF16)",
+        description=(
+            "Full-precision BF16 package of MOSS-SoundEffect v2: same text-to-sound "
+            "effect model up to 30 seconds at 48 kHz mono, with higher memory use than "
+            "Q8_0."
+        ),
+        family="moss_soundeffect",
+        engine="moss_soundeffect_gguf",
+        repo_id=MOSS_SFX_GGUF,
+        approx_size_gb=6.63,
+        license="Apache-2.0",
+        license_url=MOSS_SFX_CARD,
+        capabilities=("text2music", "instrumental", "duration_control"),
+        min_ram_gb=16,
+        min_vram_gb=12,
+        recommended_vram_gb=16,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="audio.cpp (audiocpp_cli)",
+        runtime_modules=(),
+        runtime_binaries=("audiocpp_cli",),
+        components=(
+            Component(
+                MOSS_SFX_GGUF,
+                ".",
+                6.63,
+                "MOSS-SoundEffect v2 (BF16, self-contained)",
+                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
+                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
+            ),
+        ),
+        quality_rank=86,
+        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
+        notes=(
+            "Generates sound effects, not songs or vocals. BF16 uses about 11.3 GB of "
+            "VRAM on CUDA; prefer Q8_0 if memory is tighter. Duration is capped at 30 "
+            "seconds."
+        ),
+    ),
+)
 
 CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
     ModelSpec(
@@ -853,91 +1112,6 @@ CATALOGUE_SPECS: tuple[ModelSpec, ...] = (
     ),
 )
 
-MOSS_SFX_SPECS: tuple[ModelSpec, ...] = (
-    ModelSpec(
-        id="moss-soundeffect-v2-gguf-q8",
-        display_name="MOSS-SoundEffect v2 GGUF (Q8_0)",
-        description=(
-            "Text-to-sound-effect model: generates ambience, urban scenes, creatures and "
-            "human actions from English or Chinese descriptions, up to 30 seconds at "
-            "48 kHz mono. Q8_0 package for audio.cpp."
-        ),
-        family="moss_soundeffect",
-        engine="moss_soundeffect_gguf",
-        repo_id=MOSS_SFX_GGUF,
-        approx_size_gb=4.0,
-        license="Apache-2.0",
-        license_url=MOSS_SFX_CARD,
-        capabilities=("text2music", "instrumental", "duration_control"),
-        min_ram_gb=12,
-        min_vram_gb=10,
-        recommended_vram_gb=12,
-        cpu_supported=True,
-        supports_quantization=False,
-        required_package="audio.cpp (audiocpp_cli)",
-        runtime_modules=(),
-        runtime_binaries=("audiocpp_cli",),
-        components=(
-            Component(
-                MOSS_SFX_GGUF,
-                ".",
-                4.0,
-                "MOSS-SoundEffect v2 (Q8_0, self-contained)",
-                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
-                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-q8_0.gguf",),
-            ),
-        ),
-        quality_rank=84,
-        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
-        notes=(
-            "Generates sound effects, not songs or vocals. Runs on the audio.cpp GGML "
-            "runtime (audiocpp_cli --family moss_soundeffect). Prompts are English or "
-            "Chinese; duration is capped at 30 seconds."
-        ),
-    ),
-    ModelSpec(
-        id="moss-soundeffect-v2-gguf-bf16",
-        display_name="MOSS-SoundEffect v2 GGUF (BF16)",
-        description=(
-            "Full-precision BF16 package of MOSS-SoundEffect v2: same text-to-sound "
-            "effect model up to 30 seconds at 48 kHz mono, with higher memory use than "
-            "Q8_0."
-        ),
-        family="moss_soundeffect",
-        engine="moss_soundeffect_gguf",
-        repo_id=MOSS_SFX_GGUF,
-        approx_size_gb=6.63,
-        license="Apache-2.0",
-        license_url=MOSS_SFX_CARD,
-        capabilities=("text2music", "instrumental", "duration_control"),
-        min_ram_gb=16,
-        min_vram_gb=12,
-        recommended_vram_gb=16,
-        cpu_supported=True,
-        supports_quantization=False,
-        required_package="audio.cpp (audiocpp_cli)",
-        runtime_modules=(),
-        runtime_binaries=("audiocpp_cli",),
-        components=(
-            Component(
-                MOSS_SFX_GGUF,
-                ".",
-                6.63,
-                "MOSS-SoundEffect v2 (BF16, self-contained)",
-                provides=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
-                patterns=(f"{MOSS_SFX_PREFIX}/moss-soundeffect-v2-bf16.gguf",),
-            ),
-        ),
-        quality_rank=86,
-        license_note="Upstream model and the audio.cpp GGUF conversion are Apache-2.0.",
-        notes=(
-            "Generates sound effects, not songs or vocals. BF16 uses about 11.3 GB of "
-            "VRAM on CUDA; prefer Q8_0 if memory is tighter. Duration is capped at 30 "
-            "seconds."
-        ),
-    ),
-)
-
 HEART_SPECS: tuple[ModelSpec, ...] = (
     ModelSpec(
         id="heartmula-oss-3b",
@@ -1201,6 +1375,7 @@ MUSICGEN_SPECS: tuple[ModelSpec, ...] = (
 SPECS: tuple[ModelSpec, ...] = (
     *ACE_SPECS,
     *ACE_GGUF_SPECS,
+    *ACE_MUSIC_SPECS,
     *MOSS_SFX_SPECS,
     *CATALOGUE_SPECS,
     *HEART_SPECS,
