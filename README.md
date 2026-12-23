@@ -121,6 +121,7 @@ before a download starts.
 | Family | Checkpoints | Purpose | Licence |
 | --- | --- | --- | --- |
 | **ACE-Step 1.5** (primary) | 2B SFT, 2B Turbo, 2B Base, XL SFT, XL Turbo — `ACE-Music/*` | Text-to-music, lyrics, vocals, instrumental, cover, repaint, continuation (Base), stems (Base) | MIT |
+| **ACE-Step 1.5 Vocals LoRA** | 2B Base + `TTS-AGI/acestep-vocals-lora` (14.3 GB) | A cappella vocals generator: unaccompanied sung vocals in the 50+ ACE-Step languages, including Bengali (`bn`) | Apache-2.0 |
 | **HeartMuLa** | OSS 3B, RL OSS 3B | Lyrics-to-song, multilingual vocals, genre + structure control | Apache-2.0 |
 | **YuE2** | YuE2 3B | Full songs with symbolic planning, covers, 48 kHz stereo | **CC BY-NC 4.0** (weights) |
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
@@ -192,12 +193,18 @@ of the runtime that is missing — never a job that dies halfway.
 - **XL ACE-Step checkpoints need ≥ 12 GB VRAM** and are not advertised as
   CPU-capable.
 - **HeartMuLa's official pipeline expects CUDA.**
+- **For Bengali vocals, use ACE-Step 1.5** (full songs) or the **Vocals LoRA** (a cappella).
+  Select Bengali (`bn`) in the studio; ACE-Step supports 50+ languages including Bengali.
 - The 5 Hz language models (0.6B / 1.7B / 4B) ship with the ACE-Step core bundle;
   LocalSong picks one that fits the selected quality profile.
+- The Vocals LoRA runs on the ACE-Step 2B Base checkpoint and disables `dcw`
+  (`dcw_enabled=False`), which is required for the CFG checkpoint to produce
+  intelligible lyrics. It defaults to 50 steps and guidance 7.0.
 
 Model selection for quality: **XL SFT → XL Turbo → 2B SFT → 2B Turbo** (ACE-Step),
 then HeartMuLa RL, then YuE2, then MusicGen. The app recommends the highest-ranked
-checkpoint your hardware can actually load.
+checkpoint your hardware can actually load. The Vocals LoRA is a specialised
+a cappella option, not the general recommendation.
 
 ---
 

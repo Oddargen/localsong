@@ -414,6 +414,10 @@ def plan(key: str) -> list[Step]:
             steps.extend(plan("torch"))
         extra = ("--no-deps",) if key == "acestep" else ()
         steps.append(Command((PYTHON, "-m", "pip", "install", *extra, "-e", str(target))))
+        if key == "acestep":
+            # ACE-Step's own package is installed with --no-deps; the vocals LoRA
+            # needs PEFT, which is an optional import for the full-song path.
+            steps.append(Command((PYTHON, "-m", "pip", "install", "peft>=0.18.0")))
         return steps
 
     for package in recipe.packages:

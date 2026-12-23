@@ -100,6 +100,10 @@ class ModelSpec:
     # Native executables this family needs instead of importable packages
     # (GGUF checkpoints run on acestep.cpp, not PyTorch).
     runtime_binaries: tuple[str, ...] = ()
+    # Adapter checkpoints: folder of the base checkpoint to initialise and the
+    # subfolder holding adapter_model.safetensors / adapter_config.json.
+    base_checkpoint: str = ""
+    lora_folder: str = ""
 
     @property
     def family_label(self) -> str:
@@ -407,6 +411,67 @@ ACE_SPECS: tuple[ModelSpec, ...] = (
         quality_rank=90,
         license_note="Code and weights MIT.",
         tasks=("text2music", "extract", "lego", "complete", "repaint", "cover"),
+    ),
+    ModelSpec(
+        id="acestep-v15-vocals-lora",
+        display_name="ACE-Step 1.5 Vocals LoRA (a cappella)",
+        family="acestep",
+        engine="acestep",
+        description=(
+            "Vocals-only generator: the 2B Base checkpoint with the TTS-AGI vocals LoRA, "
+            "which makes ACE-Step sing unaccompanied when the prompt describes only a "
+            "voice. Works with the model's multilingual lyrics, including Bengali (bn)."
+        ),
+        repo_id="TTS-AGI/acestep-vocals-lora",
+        approx_size_gb=14.25,
+        license="Apache-2.0",
+        license_url="https://huggingface.co/TTS-AGI/acestep-vocals-lora",
+        capabilities=(
+            "text2music",
+            "lyrics",
+            "vocals",
+            "multilingual",
+            "genre_control",
+            "duration_control",
+        ),
+        min_ram_gb=16,
+        min_vram_gb=6,
+        recommended_vram_gb=8,
+        cpu_supported=True,
+        supports_quantization=False,
+        required_package="acestep",
+        runtime_modules=("acestep", "torch", "transformers", "peft"),
+        components=(
+            Component(
+                ACE_CORE,
+                ".",
+                9.4,
+                "Core bundle (VAE, text encoder, LM)",
+                provides=("vae", "Qwen3-Embedding-0.6B"),
+            ),
+            Component("ACE-Music/acestep-v15-base", "acestep-v15-base", 4.5, "2B Base DiT"),
+            Component(
+                "TTS-AGI/acestep-vocals-lora",
+                "vocals-lora",
+                0.35,
+                "Vocals-only LoRA adapter",
+                provides=("adapter_model.safetensors", "adapter_config.json"),
+                patterns=("adapter_model.safetensors", "adapter_config.json"),
+            ),
+        ),
+        quality_rank=89,
+        license_note=(
+            "LoRA and base weights Apache-2.0. The adapter was trained on synthetic "
+            "LeVo 2 vocals, not recordings of a real singer."
+        ),
+        notes=(
+            "Generates unaccompanied sung vocals (a cappella). Select Bengali (bn) or "
+            "another ACE-Step language for the lyrics; the LoRA removes most "
+            "accompaniment without touching diction. Defaults to 50 steps and guidance "
+            "7.0 on the CFG Base checkpoint, with dcw disabled."
+        ),
+        base_checkpoint="acestep-v15-base",
+        lora_folder="vocals-lora",
     ),
 )
 

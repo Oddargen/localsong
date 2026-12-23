@@ -49,6 +49,7 @@ class AceStepEngine(BaseEngine):
         self._config_cls = None
         self._checkpoints_dir: Path | None = None
         self._lm_model_name = ""
+        self._lora_active = False
 
     # -- paths -------------------------------------------------------------
     def checkpoints_dir(self) -> Path:
@@ -57,8 +58,9 @@ class AceStepEngine(BaseEngine):
             self.ctx.family_root / "checkpoints",
             self.ctx.family_root,
         ]
+        checkpoint_name = self.spec.base_checkpoint or self.spec.repo_id.rsplit("/", 1)[-1]
         for candidate in candidates:
-            if (candidate / self.spec.repo_id.rsplit("/", 1)[-1]).is_dir():
+            if (candidate / checkpoint_name).is_dir():
                 return candidate
         return candidates[0]
 
@@ -104,12 +106,26 @@ class AceStepEngine(BaseEngine):
         )
 
         self._checkpoints_dir = self.checkpoints_dir()
-        config_path = self.spec.repo_id.rsplit("/", 1)[-1]
+        config_path = self.spec.base_checkpoint or self.spec.repo_id.rsplit("/", 1)[-1]
         if not (self._checkpoints_dir / config_path).is_dir():
             raise EngineError(
                 f"Checkpoint '{config_path}' is missing from {self._checkpoints_dir}. "
                 "Download it from the Models page first."
             )
+        adapter_dir: Path | None = None
+        if self.spec.lora_folder:
+            adapter_dir = self._checkpoints_dir / self.spec.lora_folder
+            missing_adapter = [
+                name
+                for name in ("adapter_config.json", "adapter_model.safetensors")
+                if not (adapter_dir / name).is_file()
+            ]
+            if missing_adapter:
+                raise EngineError(
+                    f"The {self.spec.display_name} adapter is incomplete: missing "
+                    f"{', '.join(missing_adapter)} in {adapter_dir}. Download the model "
+                    "from the Models page first."
+                )
 
         device = self.resolve_device_arg()
         self.configure_threads()
@@ -142,6 +158,26 @@ class AceStepEngine(BaseEngine):
             self._dit.initialize_service(**accepted)
         except TypeError as exc:
             raise EngineError(f"ACE-Step rejected the init arguments: {exc}") from exc
+
+        if adapter_dir is not None:
+            try:
+                self._dit.load_lora(str(adapter_dir))
+                self._dit.set_use_lora(True)
+                self._dit.set_lora_scale(1.0)
+                status = (
+                    self._dit.get_lora_status()
+                    if hasattr(self._dit, "get_lora_status")
+                    else {}
+                )
+            except Exception as exc:  # noqa: BLE001
+                raise EngineError(
+                    f"Could not activate the {self.spec.display_name} adapter: {exc}"
+                ) from exc
+            if status and not (status.get("loaded") and status.get("active")):
+                raise EngineError(
+                    f"ACE-Step did not activate the {self.spec.display_name} adapter: {status}"
+                )
+            self._lora_active = True
 
         self._params_cls = params_cls
         self._config_cls = config_cls
@@ -187,6 +223,7 @@ class AceStepEngine(BaseEngine):
         self._dit = None
         self._llm = None
         self._generate_music = None
+        self._lora_active = False
         self._loaded = False
         try:
             import gc
@@ -229,6 +266,20 @@ class AceStepEngine(BaseEngine):
         if request.instrumental:
             lyrics = "[Instrumental]"
 
+        if self._lora_active and not request.instrumental and not lyrics:
+            raise EngineError(
+                f"{self.spec.display_name} is a vocals generator and needs lyrics. "
+                "Write lyrics in the studio (Bengali is supported) and generate again."
+            )
+        if self._lora_active and not (
+            request.prompt.strip()
+            or request.genres
+            or request.moods
+            or request.vocal_style
+            or request.vocal_gender
+        ):
+            caption = "A solo singer performs unaccompanied, close and dry."
+
         params_kwargs: dict[str, Any] = {
             "task_type": task,
             "caption": caption[:512],
@@ -242,12 +293,28 @@ class AceStepEngine(BaseEngine):
         }
         if request.guidance_scale is not None:
             params_kwargs["guidance_scale"] = float(request.guidance_scale)
+        elif self._lora_active:
+            params_kwargs["guidance_scale"] = 7.0
         if request.steps is not None:
             params_kwargs["inference_steps"] = int(request.steps)
+        elif self._lora_active:
+            params_kwargs["inference_steps"] = 50
         elif self.ctx.profile == "low_memory":
             params_kwargs["inference_steps"] = PROFILE_DEFAULTS["low_memory"]["steps"]
         if request.temperature is not None:
             params_kwargs["lm_temperature"] = float(request.temperature)
+        elif self._lora_active:
+            params_kwargs["lm_temperature"] = 0.85
+        if self._lora_active:
+            params_kwargs.update(
+                {
+                    "dcw_enabled": False,
+                    "thinking": True,
+                    "use_cot_metas": True,
+                    "use_cot_caption": False,
+                    "use_cot_language": False,
+                }
+            )
         if request.top_k is not None:
             params_kwargs["lm_top_k"] = int(request.top_k)
         if request.top_p is not None:
@@ -268,11 +335,20 @@ class AceStepEngine(BaseEngine):
             )
 
         params_signature = inspect.signature(self._params_cls)
+        has_var_kwargs = any(
+            p.kind is inspect.Parameter.VAR_KEYWORD
+            for p in params_signature.parameters.values()
+        )
+        if self._lora_active and "dcw_enabled" not in params_signature.parameters and not has_var_kwargs:
+            raise EngineError(
+                "This ACE-Step build does not accept dcw_enabled, which the vocals LoRA "
+                "needs to avoid corrupted audio. Update the ACE-Step runtime and try again."
+            )
         params = self._params_cls(
             **{
                 key: value
                 for key, value in params_kwargs.items()
-                if key in params_signature.parameters or value is not None
+                if key in params_signature.parameters or has_var_kwargs
             }
         )
 
