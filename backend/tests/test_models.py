@@ -26,6 +26,7 @@ def test_every_spec_is_complete():
             "acestep_gguf",
             "heartmula",
             "minimax_gguf",
+            "moss_soundeffect_gguf",
             "musicgen",
             "stable_audio_gguf",
             "yue2",

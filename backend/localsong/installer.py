@@ -203,10 +203,11 @@ RECIPES: dict[str, Recipe] = {
     ),
     "audiocpp": Recipe(
         key="audiocpp",
-        label="audio.cpp (MiniMax Music 3 GGUF)",
+        label="audio.cpp (music and sound-effect GGUFs)",
         description=(
-            "Native GGML runtime for MiniMax Music 3 GGUF. Installs the upstream "
-            "prebuilt CPU build for this platform."
+            "Native GGML runtime for MiniMax Music 3, ACE Music V1 Flash and "
+            "MOSS-SoundEffect v2 GGUF. Installs the upstream prebuilt CPU build for "
+            "this platform."
         ),
         binaries=("audiocpp_cli",),
         env="LOCALSONG_AUDIOCPP",
@@ -240,6 +241,7 @@ FAMILY_BACKENDS: dict[str, str] = {
 ENGINE_BACKENDS: dict[str, str] = {
     "acestep_gguf": "acestep_cpp",
     "minimax_gguf": "audiocpp",
+    "moss_soundeffect_gguf": "audiocpp",
     "stable_audio_gguf": "sa3_cpp",
 }
 

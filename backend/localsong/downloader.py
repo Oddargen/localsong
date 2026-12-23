@@ -39,6 +39,7 @@ FAMILY_DIRS = {
     "acestep_v1": "acestep-v1",
     "heartmula": "heartmula",
     "minimax": "minimax",
+    "moss_soundeffect": "moss-soundeffect",
     "stable_audio": "stable-audio-3",
     "yue": "yue2",
     "musicgen": "musicgen",

@@ -32,12 +32,14 @@ THIRD_PARTY = ROOT / "third_party"
 RUNTIME_ENV = {
     "acestep_gguf": "LOCALSONG_ACESTEP_CPP",
     "minimax_gguf": "LOCALSONG_AUDIOCPP",
+    "moss_soundeffect_gguf": "LOCALSONG_AUDIOCPP",
     "stable_audio_gguf": "LOCALSONG_SA3_CPP",
 }
 
 RUNTIME_LABELS = {
     "acestep_gguf": "acestep.cpp",
     "minimax_gguf": "audio.cpp",
+    "moss_soundeffect_gguf": "audio.cpp",
     "stable_audio_gguf": "sa3.cpp",
 }
 
@@ -45,6 +47,7 @@ RUNTIME_LABELS = {
 RUNTIME_RECIPES = {
     "acestep_gguf": "acestep_cpp",
     "minimax_gguf": "audiocpp",
+    "moss_soundeffect_gguf": "audiocpp",
     "stable_audio_gguf": "sa3_cpp",
 }
 

@@ -126,6 +126,7 @@ before a download starts.
 | **MusicGen** | Small, Medium, Large, Melody | Instrumental text-to-music, melody conditioning | **CC BY-NC 4.0** (weights) |
 | **ACE-Step 1.5 GGUF** | Turbo Q8_0 with the 1.7B or 4B planner — `Serveurperso/ACE-Step-1.5-GGUF` | Same songs as ACE-Step, run by the native acestep.cpp GGML runtime | MIT |
 | **MiniMax Music 3** | Q8_0 GGUF package for audio.cpp (`audio-cpp/MiniMax-Music3-GGUF`, 12.6 GB); full diffusers set (53.4 GB) catalogued | Songs up to five minutes with vocals, conditioned on lyrics and a style description | MiniMax community licence |
+| **MOSS-SoundEffect v2** | Q8_0 (4.0 GB) and BF16 (6.63 GB) GGUFs for audio.cpp — `audio-cpp/audio.cpp-gguf` | Sound effects (ambience, urban scenes, creatures, human actions) from English or Chinese prompts, up to 30 s at 48 kHz mono | Apache-2.0 |
 | **ACE-Step v1** | 3.5B (`ACE-Music/ACE-Step-v1-3.5B`, 7.7 GB) | Original ACE-Step text-to-music, lighter than 1.5. No GGUF published | Apache-2.0 |
 | **Stable Audio 3 Small** | GGUF set for sa3.cpp (1.15 GB: DiT, SAME, conditioner, T5Gemma, tokenizer); gated diffusers set (3.3 GB) catalogued | 0.5B music DiT with a T5Gemma text encoder | Stability AI Community Licence |
 
@@ -147,7 +148,7 @@ no `pip`, no copying build commands out of a README:
 | Runtime | Runs | Binaries | Install |
 | --- | --- | --- | --- |
 | [acestep.cpp](https://github.com/ServeurpersoCom/acestep.cpp) | ACE-Step 1.5 GGUF | `ace-lm`, `ace-synth` | source build (CMake + C++17) |
-| [audio.cpp](https://github.com/0xShug0/audio.cpp) | MiniMax Music 3 GGUF | `audiocpp_cli` | upstream prebuilt release |
+| [audio.cpp](https://github.com/0xShug0/audio.cpp) | ACE Music V1 Flash, MiniMax Music 3 and MOSS-SoundEffect v2 GGUFs | `audiocpp_cli` | upstream prebuilt release |
 | [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp) | Stable Audio 3 GGUF | `sa3-generate` | upstream prebuilt release |
 
 **Settings → Backend packages → Install** downloads the prebuilt archive (or
@@ -171,8 +172,11 @@ What each set needs on disk:
 their GGUF headers (architecture, tensor count, quantisation) and refuses to
 generate until all four are present.
 * **MiniMax Music 3 GGUF** — the audio.cpp component package: language model, flow
-transformer, RVQ depth decoder, condition encoder, vocoder, plus `config.json`,
-`config/*.json` and the tokenizer.
+  transformer, RVQ depth decoder, condition encoder, vocoder, plus `config.json`,
+  `config/*.json` and the tokenizer.
+* **MOSS-SoundEffect v2 GGUF** — one self-contained file in
+  `MOSS-SoundEffect-v2-GGUF/` holding the Qwen3 text encoder, DiT, DAC decoder,
+  tokenizer and model specification.
 * **Stable Audio 3 GGUF** — five files: DiT, SAME autoencoder, conditioner sidecar,
 T5Gemma text encoder and tokenizer vocabulary.
 
@@ -185,6 +189,8 @@ of the runtime that is missing — never a job that dies halfway.
 
 - **MusicGen does not sing.** It is offered for instrumental work only; lyric
   requests are rejected by the API rather than silently ignored.
+- **MOSS-SoundEffect v2 makes sound effects, not songs.** It is prompted in
+  English or Chinese and produces up to 30 seconds of 48 kHz mono audio.
 - **YUE2 / YuE weights are non-commercial.** Personal and creator use — including
   monetising your own songs — is allowed under the model licence; companies need
   a separate licence from the authors. The app says so in the model card, in the

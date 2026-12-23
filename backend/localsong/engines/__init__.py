@@ -23,7 +23,7 @@ ENGINES: dict[str, type[BaseEngine]] = {}
 def _register() -> None:
     from .acestep import AceStepEngine
     from .acestep_gguf import AceStepGGUFEngine
-    from .audiocpp import MiniMaxMusic3Engine
+    from .audiocpp import MiniMaxMusic3Engine, MossSoundEffectEngine
     from .heartmula import HeartMuLaEngine
     from .musicgen import MusicGenEngine
     from .sa3 import StableAudioGGUFEngine
@@ -35,6 +35,7 @@ def _register() -> None:
             "acestep_gguf": AceStepGGUFEngine,
             "heartmula": HeartMuLaEngine,
             "minimax_gguf": MiniMaxMusic3Engine,
+            "moss_soundeffect_gguf": MossSoundEffectEngine,
             "musicgen": MusicGenEngine,
             "stable_audio_gguf": StableAudioGGUFEngine,
             "yue2": YuE2Engine,
